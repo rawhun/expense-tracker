@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArrowUpRight, Target, MessageSquare, CreditCard, Plus } from "lucide-react";

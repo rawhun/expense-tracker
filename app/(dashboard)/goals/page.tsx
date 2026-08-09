@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic"
+
 import GoalsClient from "./GoalsClient"
 import { getGoals } from "./actions"
 import { createClient } from "@/lib/supabase/server"

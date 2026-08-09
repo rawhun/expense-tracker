@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+
 import { DEFAULT_CURRENCY } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/server";
 import SettingsClient from "./SettingsClient";
