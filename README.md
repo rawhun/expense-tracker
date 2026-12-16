@@ -1,32 +1,68 @@
 # HabitCoach
 
-Expense tracking and savings goals in one place.
+A Next.js web app for recording expenses, comparing spending, and tracking savings goals. Try it with the sample ledger, switch to browser-only storage, or connect Supabase for accounts. No API key is required to start.
 
-## Setup
+## Run locally
 
-```bash
-npm install
-```
+Use Node.js 22.17 or newer and npm. From this directory:
 
-Add a `.env.local` file:
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-GROQ_API_KEY=
-```
-
-Apply the SQL in `supabase/`, then run:
-
-```bash
+```sh
+npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [localhost:3000](http://localhost:3000). Start on the demo to explore without creating an account.
 
-## Scripts
+## Five things to try
 
-- `npm run dev` — development
-- `npm run build` — production build
-- `npm run start` — run production build
-- `npm run lint` — lint
+1. **Coach** → type `Spent ₹350`, then `tea, cigarettes and chips`. Enter 30, 220 and 100 in the draft. A split must balance before it can be saved. Or try `Tea 30, metro 80 yesterday via UPI`. The parser reuses the last category for a matching description.
+2. Ask `What changed this month?` or `What are my spending habits over the last 90 days?`. Open a numbered source to inspect the underlying entries. An edit updates the calculation. No chat history is needed.
+3. Ask `What if I spent 20% less on food delivery towards Japan?` in the demo. **Review** also lets you adjust the category, percentage and goal interactively. Neither simulation moves money or changes the ledger.
+4. **Goals** → **New headphones** → **Replay celebration**. To trigger it yourself, make a goal for 100, save 99, then record the final 1. The [design breakdown](DESIGN.md) covers the palette, illustration and reduced-motion behavior.
+5. **Use my own data** opens a separate ledger. **Expenses** can filter records and export the matching rows as CSV. **Settings** switches ledgers, manages keys, clears local records and changes the display currency. Currency changes do not convert amounts.
+
+The demo uses session storage. A personal browser ledger uses local storage, shared by tabs in that browser profile on the same origin. These stores are **not encrypted vaults**. Clearing browser data or changing site domains can make the ledger unavailable. Export important entries first. Browser entries are not uploaded when you sign in.
+
+## Coach and bring-your-own-key (BYOK)
+
+Go to **Settings → Coach API key**. Choose OpenAI or Groq and select **Use for this tab**. This only checks the key’s format. In **Coach**, ask a question, open **Preview what goes to…**, and choose **Explain** if you want a provider response. Each request can incur charges on the selected provider account. Forget the key in Settings, reload, switch ledgers or sign out to clear it.
+
+- [Planning](lib/coach/query.ts) and [calendar filtering](lib/coach/window.ts) run over the current ledger. English questions can combine a merchant or category with a payment method, tags, weekdays, named dates, and periods. A week starts Monday. The current month compares with the same elapsed days in the previous month. The last N days includes today. The last N months means N complete calendar months.
+- [Evidence](lib/coach/evidence.ts) is regenerated from current records. Amounts use integer hundredths. Source links are kept locally, and aggregates are calculated **before** the 20-candidate cap. The [scenario engine](lib/coach/scenario.ts) handles explicit reductions and named targets. Missing matches, ambiguous comparisons and unsupported date ranges can require rephrasing.
+- [Ranking](lib/coach/rank.ts) uses BM25 with weighted synonym expansion. OpenAI can add a 256-dimensional [text-embedding-3-small](https://developers.openai.com/api/docs/guides/embeddings) request. Reciprocal rank fusion combines keyword and cosine rankings. A diversity pass keeps the exact calculation and chooses up to five additional facts for generation. There is no persistent vector database or cross-user index.
+- [Generation](lib/coach/generate.ts) requests structured output from [OpenAI Responses](https://developers.openai.com/api/docs/guides/structured-outputs) with `gpt-4.1-mini` and `store: false`, or [Groq](https://console.groq.com/docs/structured-outputs) with `openai/gpt-oss-20b`. Groq uses keyword retrieval. An unavailable embedding service can fall back to keyword ranking within OpenAI. There is no provider switching.
+- [The API](app/api/coach/route.ts) accepts bounded same-origin JSON, uses fixed HTTPS destinations and doesn't write to the database. Unknown citations, duplicated references and numeric tokens absent from the cited facts are rejected. These checks cannot guarantee every interpretation is correct. The local result and its records remain inspectable if generation fails.
+
+**Privacy:** the key is kept in a React ref, not in the database, browser storage or a URL. An explicit explanation sends the key as a bearer credential through this app’s server, with the question and selected evidence. The key is used only for the chosen provider. Local notes, profile fields, raw IDs and auth cookies aren't part of the request. Labels, goal names, dates and amounts can still be sensitive. Redaction is best-effort. Review the preview and trust the host before using a key. The provider's own retention terms apply. Never put a provider key in a public environment variable, repository or question.
+
+## Optional Supabase sync
+
+For a new Supabase project, apply the SQL files in [supabase/migrations](supabase/migrations) in order. Do not reapply migrations already installed. Enable email/password auth, set your site URL and allow the callback `https://your-host/api/auth/callback` (or localhost in development).
+
+Copy [.env.example](.env.example) to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `NEXT_PUBLIC_SITE_URL` to your site’s origin. Use a publishable/anon key only. Restart or rebuild after changes. On Vercel, set these in project settings before rebuilding. With the first two variables absent, the app runs in demo and browser-only modes.
+
+The [ledger endpoint](app/api/ledger/route.ts) verifies the signed-in user, scopes operations to that user, and uses existing row-level policies. A split is inserted in one statement. Client-generated IDs prevent a lost response from duplicating a retried purchase. The budget is in user metadata. The app records current goal balances, not a history of deposits. It does not access bank accounts.
+
+## Verify
+
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+The normal browser suite uses a production build **without** Supabase env vars. It starts a local server on port 3847 and exercises phone and desktop, including axe checks. To use installed Chrome set `PW_CHANNEL=chrome`. Provider and key tests use mock responses and synthetic credentials.
+
+The account integration test uses a local fixture, separate from the normal build. Stop other Next servers for this checkout first. The final build below restores the ordinary configuration.
+
+```sh
+NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:3898 NEXT_PUBLIC_SUPABASE_ANON_KEY=local-fixture NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3848 npm run build
+npm run test:e2e -- --config=playwright.account.config.ts
+npm run build
+npm run start
+```
+
+Deploy as a Next.js project from the repository root. The API routes require a server runtime, so do not use a static export.

@@ -1,17 +1,12 @@
 import type { Metadata } from "next";
-import { Outfit } from "next/font/google";
+import "@fontsource-variable/dm-sans";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { Toaster } from "@/components/ui/sonner";
 
-const fontOutfit = Outfit({
-  variable: "--font-outfit",
-  subsets: ["latin"],
-});
-
 export const metadata: Metadata = {
   title: "HabitCoach",
-  description: "Track expenses, set savings goals, and stay on top of your spending.",
+  description: "Record expenses, review spending by category and plan savings.",
 };
 
 export default function RootLayout({
@@ -21,7 +16,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${fontOutfit.variable} font-sans antialiased`}>
+      <body className="font-sans antialiased">
         <Providers>
           {children}
           <Toaster />

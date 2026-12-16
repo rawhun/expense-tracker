@@ -1,67 +1,51 @@
 "use server"
 
-import { revalidatePath } from 'next/cache'
-import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { redirect } from "next/navigation"
+import { createClient } from "@/lib/supabase/server"
+import { canSignIn } from "@/lib/supabase/config"
 
-export async function login(formData: FormData) {
-  const supabase = await createClient()
-  
-  const data = {
-    email: formData.get('email') as string,
-    password: formData.get('password') as string,
-  }
-
-  const { error } = await supabase.auth.signInWithPassword(data)
-
+export async function login(form: FormData) {
+  if (!canSignIn) redirect("/")
+  const db = await createClient()
+  const { error } = await db.auth.signInWithPassword({
+    email: String(form.get("email") || "").trim(),
+    password: String(form.get("password") || ""),
+  })
   if (error) {
-    const code = error.code || ''
-    const msg = error.message?.toLowerCase() || ''
-    const message =
-      code === 'email_not_confirmed' || msg.includes('email not confirmed')
-        ? 'Please confirm your email before logging in. Check your inbox for the verification link.'
-        : 'Invalid email or password. Please try again.'
-    return redirect('/login?message=' + encodeURIComponent(message))
+    const message = error.code === "email_not_confirmed"
+      ? "Check your inbox and confirm your email before signing in."
+      : "Could not sign in. Check your email and password."
+    redirect("/login?message=" + encodeURIComponent(message))
   }
-
-  revalidatePath('/', 'layout')
-  redirect('/dashboard')
+  redirect("/dashboard")
 }
 
-export async function signup(formData: FormData) {
-  const supabase = await createClient()
-  
-  const email = formData.get('email') as string
-  const password = formData.get('password') as string
-  const name = formData.get('name') as string
-
-  if (!email || !password || !name) {
-    return redirect('/register?message=' + encodeURIComponent('All fields are required.'))
+export async function signup(form: FormData) {
+  if (!canSignIn) redirect("/")
+  const email = String(form.get("email") || "").trim()
+  const password = String(form.get("password") || "")
+  const name = String(form.get("name") || "").trim()
+  if (!email || !name || name.length > 80 || password.length < 6) {
+    redirect("/register?message=" + encodeURIComponent("Enter your name, email and a password of at least six characters."))
   }
-
-  if (password.length < 6) {
-    return redirect('/register?message=' + encodeURIComponent('Password must be at least 6 characters.'))
-  }
-
-  const { error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
+  const db = await createClient()
+  const site = process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? "https://" + process.env.VERCEL_PROJECT_PRODUCTION_URL : undefined)
+  const { error, data } = await db.auth.signUp({
+    email, password, options: {
       data: { name },
-      emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'}/api/auth/callback`,
-    }
+      emailRedirectTo: site ? new URL("/api/auth/callback", site).toString() : undefined,
+    },
   })
-
-  if (error) {
-    return redirect('/register?message=' + encodeURIComponent(error.message))
-  }
-
-  revalidatePath('/', 'layout')
-  redirect('/login?message=' + encodeURIComponent('Account created! Check your email to confirm your account before logging in.'))
+  if (error) redirect("/register?message=" + encodeURIComponent("Could not create the account. Check your email and password and retry."))
+  if (data.session) redirect("/dashboard")
+  redirect("/login?message=" + encodeURIComponent("Check your email to finish creating your account."))
 }
 
 export async function logout() {
-  const supabase = await createClient()
-  await supabase.auth.signOut()
-  redirect('/login')
+  if (!canSignIn) redirect("/")
+  const db = await createClient()
+  const { error } = await db.auth.signOut({ scope: "local" })
+  if (error) throw new Error("Sign-out failed. Please retry.")
+  redirect("/login")
 }

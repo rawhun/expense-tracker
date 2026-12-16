@@ -1,278 +1,149 @@
-"use client";
+"use client"
 
-import { useState, useTransition } from "react";
-import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
-import {
-  Dialog, DialogContent, DialogDescription,
-  DialogFooter, DialogHeader, DialogTitle
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Target, PlusCircle, CheckCircle, Trash2, Loader2, PlusIcon } from "lucide-react";
-import { toast } from "sonner";
-import { getErrorMessage, formatMoney, currencySymbol, DEFAULT_CURRENCY } from "@/lib/utils";
-import { createGoal, deleteGoal, addFundsToGoal } from "./actions";
+import { useState } from "react"
+import { Check, Goal as Target, Pencil, Plus, Trash2, RotateCcw } from "lucide-react"
+import { toast } from "sonner"
+import { useLedger } from "@/components/Workspace"
+import { Confirm, FormError, Modal, useSubmit } from "@/components/ui/modal"
+import { GoalCelebration } from "@/components/GoalCelebration"
+import { Rings } from "@/components/Rings"
+import { cents, decimal, maxAmount, money, type Goal } from "@/lib/ledger"
+import { goalProgress } from "@/lib/reports"
+import { displayDate, localDay } from "@/lib/calendar"
 
-type Goal = {
-  id: string;
-  title: string;
-  target_amount: number;
-  current_amount: number;
-  status: string;
-  deadline?: string | null;
-};
+type Action = { type: "add" } | { type: "edit" | "fund" | "delete"; goal: Goal }
 
-export default function GoalsClient({
-  initialGoals,
-  currency = DEFAULT_CURRENCY,
-}: {
-  initialGoals: Goal[];
-  currency?: string;
-}) {
-  const symbol = currencySymbol(currency);
-  const [goals, setGoals] = useState<Goal[]>(initialGoals);
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [showFundsModal, setShowFundsModal] = useState<string | null>(null);
-  const [newGoal, setNewGoal] = useState({ title: "", target: 0, deadline: "" });
-  const [fundsAmount, setFundsAmount] = useState("");
-  const [isPending, startTransition] = useTransition();
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-
-  const handleAddGoal = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newGoal.title || newGoal.target <= 0) {
-      toast.error("Please enter a valid goal title and target amount.");
-      return;
-    }
-    startTransition(async () => {
-      try {
-        const saved = await createGoal({ title: newGoal.title, target: newGoal.target, deadline: newGoal.deadline });
-        setGoals(prev => [{
-          id: saved.id,
-          title: saved.title,
-          target_amount: Number(saved.target_amount),
-          current_amount: Number(saved.current_amount),
-          status: saved.status,
-          deadline: saved.deadline ?? undefined,
-        }, ...prev]);
-        setShowAddModal(false);
-        setNewGoal({ title: "", target: 0, deadline: "" });
-        toast.success("Goal created");
-      } catch (err: unknown) {
-        toast.error(getErrorMessage(err, "Failed to create goal."));
-      }
-    });
-  };
-
-  const handleDeleteGoal = (id: string) => {
-    setDeletingId(id);
-    startTransition(async () => {
-      try {
-        await deleteGoal(id);
-        setGoals(prev => prev.filter(g => g.id !== id));
-        toast.success("Goal deleted.");
-      } catch (err: unknown) {
-        toast.error(getErrorMessage(err, "Failed to delete goal."));
-      } finally {
-        setDeletingId(null);
-      }
-    });
-  };
-
-  const handleAddFunds = (goalId: string) => {
-    const amount = parseFloat(fundsAmount);
-    if (isNaN(amount) || amount <= 0) {
-      toast.error("Enter a valid amount.");
-      return;
-    }
-    startTransition(async () => {
-      try {
-        await addFundsToGoal(goalId, amount);
-        setGoals(prev => prev.map(g => {
-          if (g.id !== goalId) return g;
-          const newCurrent = Number(g.current_amount) + amount;
-          return {
-            ...g,
-            current_amount: newCurrent,
-            status: newCurrent >= Number(g.target_amount) ? 'completed' : 'active',
-          };
-        }));
-        setShowFundsModal(null);
-        setFundsAmount("");
-        toast.success(`${formatMoney(amount, currency)} added to goal!`);
-      } catch (err: unknown) {
-        toast.error(getErrorMessage(err, "Failed to add funds."));
-      }
-    });
-  };
-
-  return (
-    <DashboardLayout>
-      <div className="flex flex-col gap-8">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">Financial Goals</h1>
-            <p className="text-muted-foreground mt-1">Track your savings targets and milestones.</p>
-          </div>
-          <Button className="rounded-full shadow-sm" onClick={() => setShowAddModal(true)}>
-            <PlusCircle className="mr-2 h-4 w-4" /> Create Goal
-          </Button>
-
-          <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
-            <DialogContent className="sm:max-w-md">
-              <DialogHeader>
-                <DialogTitle>Create New Goal</DialogTitle>
-                <DialogDescription>Set a concrete financial target to stay motivated.</DialogDescription>
-              </DialogHeader>
-              <form onSubmit={handleAddGoal} className="space-y-4 py-4">
-                <div className="space-y-2">
-                  <Label htmlFor="title">Goal Title</Label>
-                  <Input
-                    id="title"
-                    placeholder="e.g. Vacation to Bali"
-                    value={newGoal.title}
-                    onChange={(e) => setNewGoal({ ...newGoal, title: e.target.value })}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="target">Target Amount ({symbol})</Label>
-                  <Input
-                    id="target"
-                    type="number"
-                    placeholder="100000"
-                    value={newGoal.target || ""}
-                    onChange={(e) => setNewGoal({ ...newGoal, target: parseFloat(e.target.value) })}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="deadline">Target Date (Optional)</Label>
-                  <Input
-                    id="deadline"
-                    type="date"
-                    value={newGoal.deadline}
-                    onChange={(e) => setNewGoal({ ...newGoal, deadline: e.target.value })}
-                  />
-                </div>
-                <DialogFooter className="pt-4">
-                  <Button type="button" variant="ghost" onClick={() => setShowAddModal(false)}>Cancel</Button>
-                  <Button type="submit" disabled={isPending}>
-                    {isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-                    Save Goal
-                  </Button>
-                </DialogFooter>
-              </form>
-            </DialogContent>
-          </Dialog>
+function GoalDialog({ action, close, celebrate }: { action: Action; close: () => void; celebrate: (goal: Goal) => void }) {
+  const { data, busy, change } = useLedger()
+  const { currency } = data.settings
+  const { run, error } = useSubmit()
+  const goal = action.type === "add" ? null : action.goal
+  const [id] = useState(() => goal?.id ?? crypto.randomUUID())
+  const [title, setTitle] = useState(goal?.title ?? "")
+  const [target, setTarget] = useState(goal ? decimal(goal.target) : "")
+  const [amount, setAmount] = useState("")
+  const [saved, setSaved] = useState(goal ? decimal(goal.saved) : "")
+  const [deadline, setDeadline] = useState(goal?.deadline ?? "")
+  if (action.type === "delete") return <Confirm title="Delete goal?" description={
+    action.goal.title + " and the progress recorded for it will be removed."}
+    busy={busy} close={close} confirm={async () => {
+      await change({ type: "deleteGoal", id })
+      close()
+      toast.success("Goal deleted")
+    }}/>
+  const funding = action.type === "fund"
+  const contribution = cents(amount)
+  const newSaved = funding ? (goal?.saved ?? 0) + (contribution ?? 0) : cents(saved || "0")
+  const newTarget = cents(target)
+  const valid = title.trim() && newTarget && newSaved !== null && newSaved <= maxAmount && (!funding || contribution)
+  async function submit() {
+    if (!valid || !newTarget || newSaved === null || busy) return
+    const updated = { id, title: title.trim(), target: newTarget, saved: newSaved, deadline: deadline || null }
+    await change(goal ? { type: "editGoal", goal: updated, previous: goal.saved } : { type: "addGoal", goal: updated })
+    close()
+    if (updated.saved >= updated.target && (!goal || goal.saved < goal.target)) celebrate(updated)
+    else toast.success(funding ? "Savings recorded" : goal ? "Goal updated" : "Goal created")
+  }
+  return <Modal title={funding ? "Record savings" : goal ? "Edit goal" : "New savings goal"}
+    busy={busy} close={close} description={funding ? "Record money you’ve already set aside. No funds will be moved." : undefined}>
+    <form className="form-stack" onSubmit={e => { e.preventDefault(); void run(submit) }}>
+      {funding && goal ? <>
+        <strong>{goal.title}</strong>
+        <label className="field">Amount to add ({currency})
+          <input required autoFocus inputMode="decimal" placeholder="0.00" value={amount} onChange={e => setAmount(e.target.value)}/>
+        </label>
+        <p className="subtle">New total {money(newSaved ?? 0, currency)} of {money(goal.target, currency)}</p>
+      </> : <>
+        <label className="field">Goal name
+          <input value={title} autoFocus maxLength={120} required onChange={e => setTitle(e.target.value)} placeholder="Emergency fund"/>
+        </label>
+        <div className="field-pair even">
+          <label className="field">Target ({currency})
+            <input inputMode="decimal" placeholder="0.00" value={target} required onChange={e => setTarget(e.target.value)}/>
+          </label>
+          <label className="field">Already saved ({currency})
+            <input inputMode="decimal" placeholder="0.00" value={saved} onChange={e => setSaved(e.target.value)}/>
+          </label>
         </div>
-
-        {goals.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-48 text-muted-foreground text-sm gap-4 border-2 border-dashed rounded-2xl">
-            <Target className="w-10 h-10 opacity-30" />
-            <p>No goals yet. Create one to start saving!</p>
-            <Button variant="outline" onClick={() => setShowAddModal(true)}>
-              <PlusCircle className="mr-2 h-4 w-4" /> Create your first goal
-            </Button>
-          </div>
-        ) : (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {goals.map(goal => {
-              const percentage = Math.min(100, Math.round((Number(goal.current_amount) / Number(goal.target_amount)) * 100));
-              const isCompleted = goal.status === 'completed' || percentage >= 100;
-              return (
-                <Card key={goal.id} className={`glass flex flex-col justify-between hover:shadow-lg transition-shadow ${isCompleted ? 'border-green-500/30 bg-green-500/5' : ''}`}>
-                  <CardHeader className="pb-2">
-                    <div className="flex justify-between items-start mb-2">
-                      <div className={`p-2 rounded-full ${isCompleted ? 'bg-green-500/10' : 'bg-primary/10'}`}>
-                        <Target className={`h-5 w-5 ${isCompleted ? 'text-green-500' : 'text-primary'}`} />
-                      </div>
-                      <div className="flex items-center gap-1">
-                        {isCompleted && <CheckCircle className="h-5 w-5 text-green-500" />}
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                          onClick={() => handleDeleteGoal(goal.id)}
-                          disabled={deletingId === goal.id}
-                        >
-                          {deletingId === goal.id
-                            ? <Loader2 className="h-3 w-3 animate-spin" />
-                            : <Trash2 className="h-3 w-3" />}
-                        </Button>
-                      </div>
-                    </div>
-                    <CardTitle>{goal.title}</CardTitle>
-                    {isCompleted && <p className="text-xs text-green-600 font-medium">Goal reached</p>}
-                  </CardHeader>
-                  <CardContent>
-                    <div className="flex justify-between text-sm mb-2">
-                      <span className="font-semibold">{formatMoney(goal.current_amount, currency)}</span>
-                      <span className="text-muted-foreground">of {formatMoney(goal.target_amount, currency)}</span>
-                    </div>
-                    <div className="w-full bg-secondary rounded-full h-2.5">
-                      <div
-                        className={`h-2.5 rounded-full transition-all duration-500 ${isCompleted ? 'bg-green-500' : 'bg-primary'}`}
-                        style={{ width: `${percentage}%` }}
-                      />
-                    </div>
-                    <div className="flex justify-between text-xs text-muted-foreground mt-3">
-                      <span>{percentage}% completed</span>
-                      {goal.deadline && (
-                        <span>
-                          Target: {(() => {
-                            const d = new Date(goal.deadline);
-                            return isNaN(d.getTime()) ? 'Invalid Date' : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-                          })()}
-                        </span>
-                      )}
-                    </div>
-                  </CardContent>
-                  {!isCompleted && (
-                    <CardFooter className="pt-0 border-t border-border/50 mt-4 px-6 py-4">
-                      <Button
-                      variant="ghost" size="sm"
-                      className="w-full text-primary hover:text-primary/80"
-                      onClick={() => { setShowFundsModal(goal.id); setFundsAmount(""); }}
-                    >
-                      <PlusIcon className="w-4 h-4 mr-1" /> Add Funds
-                    </Button>
-
-                    <Dialog open={showFundsModal === goal.id} onOpenChange={(o) => { if (!o) { setShowFundsModal(null); setFundsAmount(""); } }}>
-                        <DialogContent className="sm:max-w-xs">
-                          <DialogHeader>
-                            <DialogTitle>Add Funds</DialogTitle>
-                            <DialogDescription>How much are you adding to &quot;{goal.title}&quot;?</DialogDescription>
-                          </DialogHeader>
-                          <div className="space-y-3 py-4">
-                            <Label>Amount ({symbol})</Label>
-                            <Input
-                              type="number"
-                              placeholder="500"
-                              value={fundsAmount}
-                              onChange={(e) => setFundsAmount(e.target.value)}
-                              autoFocus
-                            />
-                          </div>
-                          <DialogFooter>
-                            <Button variant="ghost" onClick={() => setShowFundsModal(null)}>Cancel</Button>
-                            <Button onClick={() => handleAddFunds(goal.id)} disabled={isPending}>
-                              {isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-                              Add
-                            </Button>
-                          </DialogFooter>
-                        </DialogContent>
-                      </Dialog>
-                    </CardFooter>
-                  )}
-                </Card>
-              );
-            })}
-          </div>
-        )}
+        <label className="field">Target date (optional)
+          <input type="date" value={deadline} onChange={e => setDeadline(e.target.value)}/>
+        </label>
+      </>}
+      {((funding && amount && !contribution) || (!funding && target && !newTarget) || newSaved === null || newSaved > maxAmount) &&
+        <p className="error-copy">Check your amounts. Use up to 10 digits and two decimal places.</p>}
+      <FormError error={error}/>
+      <div className="form-actions">
+        <button type="button" className="btn secondary" onClick={close} disabled={busy}>Cancel</button>
+        <button className="btn" disabled={!valid || busy}>{funding ? "Record savings" : goal ? "Save changes" : "Create goal"}</button>
       </div>
-    </DashboardLayout>
-  );
+    </form>
+  </Modal>
+}
+
+export default function GoalsClient({ create }: { create: boolean }) {
+  const { data, today, open } = useLedger()
+  const { goals, settings: { currency }, budget } = data
+  const [action, setAction] = useState<Action | null>(create ? { type: "add" } : null)
+  const [celebration, setCelebration] = useState<Goal | null>(null)
+  const total = goals.reduce((s, g) => s + g.saved, 0)
+  return <>
+    <header className="page-heading">
+      <h1>Goals</h1>
+      <div className="actions">
+        <button className="btn secondary" onClick={() => open({ type: "budget" })}>{budget ? "Edit budget" : "Set budget"}</button>
+        <button className="btn" onClick={() => setAction({ type: "add" })}><Plus size={18}/>New goal</button>
+      </div>
+    </header>
+    {!goals.length ? <section className="panel empty">
+      <Target size={30}/><h2>What are you saving for?</h2>
+      <p className="subtle">Add a target date to see how much to set aside each week.</p>
+      <button className="btn" onClick={() => setAction({ type: "add" })}>Create your first goal</button>
+    </section> : <>
+      <section className="goal-totals">
+        <h2>Saved across {goals.length} {goals.length === 1 ? "goal" : "goals"}</h2>
+        <span className="total-value">{money(total, currency)}</span>
+      </section>
+      <div className="goal-grid">
+        {goals.map((g, index) => {
+          const status = goalProgress(g, today)
+          return <section className="panel goal-panel" key={g.id}>
+            <div className="section-head">
+              <h2>{g.title}</h2>
+              <div className="actions">
+                <button aria-label={"Edit " + g.title} className="icon-btn" onClick={() => setAction({ type: "edit", goal: g })}><Pencil size={16}/></button>
+                <button aria-label={"Delete " + g.title} className="icon-btn" onClick={() => setAction({ type: "delete", goal: g })}><Trash2 size={16}/></button>
+              </div>
+            </div>
+            <div className="goal-visual">
+              <Rings items={[{ percent: status.percent, label: g.title, tone: index }]} center={status.remaining ? "value" : "check"}/>
+              <div>
+                <p className="funded-amount">{money(g.saved, currency)}</p>
+                <p className="subtle">of {money(g.target, currency)}</p>
+                <p className="goal-detail">{status.remaining ? money(status.remaining, currency) + " left" : "Goal reached"}
+                  {g.deadline && " · " + displayDate(localDay(g.deadline), { day: "numeric", month: "short", year: "numeric" })}
+                </p>
+              </div>
+            </div>
+            <div className="goal-action">
+              {status.remaining ? <>
+                <p className="subtle">
+                  {status.days === null ? "Set a date for a weekly plan." : status.days < 0 ? "Target date passed. You can set a new one." :
+                    status.days === 0 ? "Due today" : money(status.perWeek!, currency) + " per week"}
+                </p>
+                <button className="btn secondary" onClick={() => setAction({ type: "fund", goal: g })}>Record savings</button>
+              </> : <>
+                <span className="done"><Check size={18}/>Complete</span>
+                <button className="text-link" onClick={() => setCelebration(g)}><RotateCcw size={15}/>Replay celebration</button>
+              </>}
+            </div>
+          </section>
+        })}
+      </div>
+    </>}
+    {celebration && <GoalCelebration goal={celebration} currency={currency} close={() => setCelebration(null)}/>}
+    {action && <GoalDialog action={action} celebrate={setCelebration} close={() => {
+      if (create) window.history.replaceState(null, "", "/goals")
+      setAction(null)
+    }}/>}
+  </>
 }

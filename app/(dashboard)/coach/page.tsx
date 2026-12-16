@@ -1,212 +1,213 @@
-"use client";
+"use client"
 
-import { useState, useRef, useEffect } from "react";
-import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Send, MessageSquare, Loader2, Trash2 } from "lucide-react";
+import Link from "next/link"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { ArrowRight, ChevronDown, KeyRound, LoaderCircle, LockKeyhole, Search, ShieldCheck, X } from "lucide-react"
+import { useLedger } from "@/components/Workspace"
+import { useCoachKey } from "@/components/CoachKey"
+import { ExpenseList } from "@/components/ExpenseList"
+import { buildEvidence, providerPassages, redact, type Evidence, type Source } from "@/lib/coach/evidence"
+import { providerNames, type CoachResponse } from "@/lib/coach/contract"
+import { dayKey } from "@/lib/calendar"
 
-type Message = {
-  id: string;
-  content: string;
-  role: "user" | "assistant";
-};
+function SourceRow({ item, cited }: { item: Source; cited: boolean }) {
+  const { data, open } = useLedger()
+  const [expanded, setExpanded] = useState(false)
+  const [limit, setLimit] = useState(5)
+  const records = useMemo(() => {
+    if (!expanded) return []
+    const ids = new Set(item.records)
+    return data.expenses.filter(e => ids.has(e.id))
+  }, [expanded, data.expenses, item.records])
+  return <li className="source" id={"source-" + item.id}>
+    <button className="source-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      <span className={"source-id" + (cited ? " cited" : "")}>{item.id}</span>
+      <span>{item.title}{item.records.length > 0 && <small> · {item.records.length} {item.records.length === 1 ? "entry" : "entries"}</small>}</span>
+      <ChevronDown size={17}/>
+    </button>
+    {expanded && <div className="source-detail">
+      <p>{item.text}</p>
+      {item.destination === "goals" && <Link href="/goals" className="text-link">View goals <ArrowRight size={15}/></Link>}
+      {item.destination === "budget" && <button className="text-link" onClick={() => open({ type: "budget" })}>Review budget <ArrowRight size={15}/></button>}
+      {records.length > 0 && <ExpenseList rows={records.slice(0, limit)}/>}
+      {records.length > limit && <button className="text-link" onClick={() => setLimit(n => n + 10)}>Show more entries</button>}
+    </div>}
+  </li>
+}
 
-export default function AICoachPage() {
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [inputMsg, setInputMsg] = useState("");
-  const [isTyping, setIsTyping] = useState(false);
-  const [isInitializing, setIsInitializing] = useState(true);
-  const endOfMessagesRef = useRef<HTMLDivElement>(null);
+function Result({ evidence, question }: { evidence: Evidence; question: string }) {
+  const { active, explain } = useCoachKey()
+  const [answer, setAnswer] = useState<CoachResponse | null>(null)
+  const [waiting, setWaiting] = useState(false)
+  const [error, setError] = useState("")
+  const [all, setAll] = useState(false)
+  const request = useRef<AbortController | null>(null)
+  useEffect(() => () => { request.current?.abort() }, [])
 
-  useEffect(() => {
-    const saved = localStorage.getItem("habitcoach_chat_history");
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed && parsed.length > 0) {
-          setMessages(parsed);
-          setIsInitializing(false);
-          return;
-        }
-      } catch {
+  async function generate() {
+    if (request.current) return
+    const controller = new AbortController()
+    request.current = controller
+    setWaiting(true)
+    setError("")
+    try {
+      const result = await explain(question, evidence, controller.signal)
+      if (!controller.signal.aborted) setAnswer(result)
+    } catch (err) {
+      if (!controller.signal.aborted) setError(err instanceof Error && !(err instanceof TypeError) && !(err instanceof DOMException)
+        ? err.message : "The explanation didn’t finish. Your local totals are still available.")
+    } finally {
+      if (request.current === controller) {
+        request.current = null
+        setWaiting(false)
       }
     }
-    
-    fetch("/api/ai/greeting")
-      .then(res => res.json())
-      .then(data => {
-        if (data.greeting) {
-          setMessages([{ id: Date.now().toString(), role: "assistant", content: data.greeting }]);
-        }
-      })
-      .catch(() => {})
-      .finally(() => setIsInitializing(false));
-  }, []);
+  }
 
-  useEffect(() => {
-    if (!isInitializing && messages.length > 0) {
-      localStorage.setItem("habitcoach_chat_history", JSON.stringify(messages));
-    }
-  }, [messages, isInitializing]);
-
-  useEffect(() => {
-    endOfMessagesRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, isTyping, isInitializing]);
-
-  const handleSendMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inputMsg.trim()) return;
-
-    const newUserMsg: Message = { id: Date.now().toString(), role: "user", content: inputMsg };
-    setMessages(prev => [...prev, newUserMsg]);
-    setInputMsg("");
-    setIsTyping(true);
-
-    try {
-      const currentHistory = [...messages, newUserMsg].map(m => ({
-        role: m.role,
-        content: m.content
-      }));
-
-      const res = await fetch("/api/ai/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: currentHistory })
-      });
-      const data = await res.json();
-      
-      const newAssistantMsg: Message = {
-        id: (Date.now() + 1).toString(),
-        role: "assistant",
-        content: data.reply || data.error || "I'm having trouble responding right now. Please try again in a moment."
-      };
-      setMessages(prev => [...prev, newAssistantMsg]);
-    } catch {
-      setMessages(prev => [...prev, { id: "error", role: "assistant", content: "Sorry, I had trouble connecting. Please check your internet and try again." }]);
-    } finally {
-      setIsTyping(false);
-    }
-  };
-
-  const handleClearChat = () => {
-    localStorage.removeItem("habitcoach_chat_history");
-    setIsInitializing(true);
-    setMessages([]);
-    fetch("/api/ai/greeting")
-      .then(res => res.json())
-      .then(data => {
-        if (data.greeting) {
-          setMessages([{ id: Date.now().toString(), role: "assistant", content: data.greeting }]);
-        }
-      })
-      .catch(() => {})
-      .finally(() => setIsInitializing(false));
-  };
-
-  const suggestions = [
-    "How much did I spend this week?",
-    "Log 200 for coffee today",
-    "Help me create a savings goal",
-  ];
-
-  const handleSuggestion = (text: string) => {
-    setInputMsg(text);
-  };
-
-  return (
-    <DashboardLayout>
-      <div className="flex flex-col h-[calc(100vh-120px)] w-full max-w-4xl mx-auto rounded-3xl border border-border/50 overflow-hidden shadow-sm glass relative">
-        
-        {isInitializing && (
-          <div className="absolute inset-0 bg-background/50 backdrop-blur-sm z-10 flex flex-col items-center justify-center">
-            <Loader2 className="w-8 h-8 animate-spin text-primary mb-4" />
-            <p className="text-muted-foreground">Loading conversation...</p>
-          </div>
-        )}
-
-        <div className="flex items-center justify-between p-4 border-b bg-card/60 backdrop-blur-sm">
-          <div className="flex items-center">
-            <div className="bg-primary/10 p-2 rounded-full mr-3">
-              <MessageSquare className="w-5 h-5 text-primary" />
-            </div>
-            <div>
-              <h2 className="font-semibold text-lg">Coach</h2>
-              <p className="text-xs text-muted-foreground">Ask about spending, goals, or budgets</p>
-            </div>
-          </div>
-          <Button variant="ghost" size="sm" onClick={handleClearChat} className="text-muted-foreground hover:text-destructive" title="Clear Chat History">
-            <Trash2 className="w-4 h-4" />
-          </Button>
+  const cited = answer?.citations || []
+  const shown = [...new Set([...cited, ...evidence.ranked.map(s => s.id), ...(all ? evidence.sources.map(s => s.id) : [])])]
+  const name = active && providerNames[active.provider]
+  const label = answer?.method === "hybrid" ? "Keyword + semantic search" :
+    answer?.method === "keyword-fallback" ? "Keyword search · semantic ranking unavailable" : "Keyword search"
+  return <section className="panel coach-result" aria-label="Coach result">
+    <div className="between">
+      <span className="answer-label">From your ledger</span>
+      <span className="small">{evidence.range}</span>
+    </div>
+    <p className="exact-answer" role="status">{evidence.summary}</p>
+    {evidence.note && <p className="subtle">{evidence.note}</p>}
+    {evidence.sources.length > 0 && <>
+      {answer && <div className="explanation" role="status">
+        <strong>{name} · {label}</strong>
+        <p>{answer.insight}</p>
+        {answer.nextStep && <p>{answer.nextStep}</p>}
+        <div className="actions">
+          {cited.map(id => <a key={id} href={"#source-" + id} className="source-id cited"
+            onClick={() => {
+              const el = document.getElementById("source-" + id)?.querySelector("button")
+              if (el?.getAttribute("aria-expanded") === "false") el.click()
+              el?.focus()
+            }}>{id}</a>)}
         </div>
-
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
-          {messages.map(msg => (
-            <div key={msg.id} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-               {msg.role === "assistant" && (
-                  <div className="hidden sm:flex bg-primary/10 p-2 h-8 w-8 rounded-full items-center justify-center mr-3 flex-shrink-0 self-end mb-1">
-                    <MessageSquare className="w-4 h-4 text-primary" />
-                  </div>
-               )}
-               <div 
-                 className={`max-w-[85%] sm:max-w-[70%] p-4 rounded-2xl text-sm leading-relaxed ${
-                   msg.role === "user" 
-                    ? "bg-primary text-primary-foreground rounded-br-sm shadow-md" 
-                    : "bg-muted text-foreground rounded-bl-sm border border-border"
-                 }`}
-               >
-                 {msg.content}
-               </div>
-            </div>
-          ))}
-          {isTyping && (
-             <div className="flex justify-start">
-               <div className="hidden sm:flex bg-primary/10 p-2 h-8 w-8 rounded-full items-center justify-center mr-3 flex-shrink-0 self-end mb-1">
-                  <MessageSquare className="w-4 h-4 text-primary" />
-                </div>
-               <div className="bg-muted px-4 py-3 rounded-2xl rounded-bl-sm border border-border flex items-center gap-2">
-                 <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
-                 <span className="text-sm text-muted-foreground">Thinking...</span>
-               </div>
-             </div>
-          )}
-          <div ref={endOfMessagesRef} />
-        </div>
-
-        <div className="p-4 bg-background border-t">
-          {!isInitializing && messages.length <= 1 && !isTyping && (
-            <div className="flex flex-wrap gap-2 mb-3">
-              {suggestions.map((suggestion) => (
-                <button
-                  key={suggestion}
-                  type="button"
-                  onClick={() => handleSuggestion(suggestion)}
-                  className="text-xs px-3 py-1.5 rounded-full border border-border bg-card hover:bg-accent text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  {suggestion}
-                </button>
-              ))}
-            </div>
-          )}
-          <form onSubmit={handleSendMessage} className="flex gap-2 relative">
-            <Input 
-              placeholder="Ask anything about your finances..." 
-              className="flex-1 rounded-full px-6 bg-card"
-              value={inputMsg}
-              onChange={(e) => setInputMsg(e.target.value)}
-              disabled={isTyping || isInitializing}
-            />
-            <Button 
-              type="submit" 
-              size="icon" 
-              className="rounded-full absolute right-1 top-1 h-8 w-8"
-              disabled={!inputMsg.trim() || isTyping || isInitializing}
-            >
-              <Send className="w-4 h-4" />
-            </Button>
-          </form>
-        </div>
+      </div>}
+      {!answer && active && <div className="consent">
+        <details>
+          <summary>Preview what goes to {name}</summary>
+          <p>Question · {question}</p>
+          <ul>{providerPassages(evidence).map(f => <li key={f.id}>{f.id} · {f.text}</li>)}</ul>
+        </details>
+        <p className="small">Your key, question and {evidence.sources.length} selected {evidence.sources.length === 1 ? "source" : "sources"} go through this site’s server. {active.semantic && evidence.sources.length > 1 ? "Includes embedding and generation requests. " : ""}Provider charges apply.</p>
+        {waiting ? <button className="btn secondary" onClick={() => {
+          request.current?.abort()
+          request.current = null
+          setWaiting(false)
+        }}><LoaderCircle className="animate-spin" size={16}/>Cancel request</button> :
+          <button className="btn" onClick={generate}>Explain with {name}<ArrowRight size={16}/></button>}
+        {error && <p role="alert" className="error-copy">{error}</p>}
+      </div>}
+      <div className="sources-head">
+        <h2>Sources</h2><span className="small">Select to inspect</span>
       </div>
-    </DashboardLayout>
-  );
+      <ul className="source-list">{shown.map(id => {
+        const item = evidence.sources.find(s => s.id === id)
+        return item ? <SourceRow key={item.id} item={item} cited={cited.includes(item.id)}/> : null
+      })}</ul>
+      {(shown.length < evidence.sources.length || all) &&
+        <button className="text-link" onClick={() => setAll(!all)}>{all ? "Show fewer" : "Show all " + evidence.sources.length + " sources"}</button>}
+    </>}
+  </section>
+}
+
+export default function CoachPage() {
+  const { data, today, mode, open } = useLedger()
+  const { active } = useCoachKey()
+  const [draft, setDraft] = useState("")
+  const [question, setQuestion] = useState("")
+  const [issue, setIssue] = useState("")
+  const [receipt, setReceipt] = useState("")
+  const prompts = [
+    "What changed this month?",
+    "What did I spend on food this week?",
+    "Which purchases repeat most often?",
+    "What are my spending habits over the last 90 days?",
+    mode === "demo" ? "What if I spent 20% less on food delivery towards Japan?" : "What if I spent 10% less this month?",
+    "How much of my budget is left?",
+    "How close am I to my goals?",
+  ]
+  const evidence = useMemo(() => question ? buildEvidence(question, data, today) : null, [data, today, question])
+  function ask(value: string) {
+    const text = value.trim()
+    if (text.length < 2 || text !== redact(text)) {
+      setQuestion("")
+      setIssue("Enter a question without account numbers, keys or contact details.")
+      return
+    }
+    const entry = /^(?:i\s+)?(?:spent|paid|bought|log(?: expense)?|add expense)\b/i.test(text) &&
+      /\d/.test(text) && !/\?|^(?:log|add) (?:goal|budget)|\b(?:last|this) (?:week|month)\b/i.test(text)
+    if (receipt || entry) {
+      setIssue("")
+      setQuestion("")
+      if (!receipt && /^(?:i\s+)?(?:spent|paid|log|add expense)\s+(?:(?:₹|\$|€|£|rs\.?|inr)\s*)?[\d,.]+[.!]?$/i.test(text)) {
+        setReceipt(text)
+        setDraft("")
+        return
+      }
+      const value = (receipt ? receipt.replace(/[.!]$/, "") + " on " + text : text).replace(/^(?:add|log) expense /i, "")
+      setReceipt("")
+      setDraft(value)
+      open({ type: "expense", text: value, onSaved: () => { setDraft(""); setQuestion("") } })
+      return
+    }
+    setQuestion(text)
+    setDraft(text)
+    setIssue("")
+  }
+
+  return <>
+    <header className="page-heading">
+      <h1>Coach</h1>
+      <Link href="/settings#coach-key" className="btn secondary">
+        <KeyRound size={16}/>{active ? providerNames[active.provider] + " key" : "Add API key"}
+      </Link>
+    </header>
+    <div className="coach-grid">
+      <div className="coach-main">
+        <section className="panel ask-panel">
+          <h2>{receipt ? "What was it for?" : "Ask about your spending"}</h2>
+          {receipt && <p className="subtle">{receipt} · Add a description to review this expense.</p>}
+          <form className="question" onSubmit={e => { e.preventDefault(); ask(draft) }}>
+            <label>
+              <Search size={18}/>
+              <input aria-label="Ask a question" maxLength={420} value={draft} onChange={e => setDraft(e.target.value)}
+                autoComplete="off" placeholder={receipt ? "Tea, milk and bread" : "What did I spend on taxis?"}/>
+            </label>
+            {(draft || receipt) && <button type="button" aria-label="Clear question" className="icon-btn" onClick={() => {
+              setDraft("")
+              setReceipt("")
+              setQuestion("")
+              setIssue("")
+            }}><X size={16}/></button>}
+            <button className="btn" disabled={!draft.trim()} aria-label={receipt ? "Review expense" : "Search ledger"}>{receipt ? "Review" : "Ask"} <ArrowRight size={16}/></button>
+          </form>
+          {issue && <p role="alert" className="error-copy">{issue}</p>}
+          <span className="small"><LockKeyhole size={14}/> Search here or type “Spent 350” to draft an expense. Only “Explain” sends data to a provider.</span>
+        </section>
+        {!receipt && (evidence ? <Result key={[question, dayKey(today), active?.provider, evidence.sources.map(s => s.text).join("|")].join(":")}
+          evidence={evidence} question={question}/> : <section className="panel starter">
+          <h2>Questions to try</h2>
+          {prompts.map(q => <button className="prompt-row" key={q} onClick={() => ask(q)}>{q}<ArrowRight size={17}/></button>)}
+        </section>)}
+      </div>
+      <aside className="coach-info panel">
+        <div className="coach-art" aria-hidden="true"/>
+        <div className="coach-info-copy">
+          <h2>{mode === "demo" ? "Demo ledger" : "Your ledger"}</h2>
+          <p className="subtle">{data.expenses.length} expenses · {data.goals.length} goals</p>
+          <p>Search by merchant, category, payment method or time period. By default, questions use this month.</p>
+          <p className="small"><ShieldCheck size={17}/> Read-only access. Personal notes and account IDs stay out of provider requests.</p>
+          <Link className="text-link" href="/settings#coach-key">{active ? "Manage key" : "Set up optional explanations"} <ArrowRight size={15}/></Link>
+        </div>
+      </aside>
+    </div>
+  </>
 }

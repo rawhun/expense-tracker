@@ -1,0 +1,144 @@
+/* Unlayered breakpoints override the shared component defaults. */
+@media (max-width: 1040px) {
+  .frame, .page { padding-inline: 24px; }
+  .overview, .review-grid { grid-template-columns: minmax(0, 1.42fr) minmax(324px, 1fr); gap: 16px; }
+  .panel, .overview .total-panel, .budget-panel { padding: 21px; }
+  .expense-row { gap: 10px; }
+  .nav-frame { gap: 13px; }
+  .main-nav { gap: 20px; }
+  .identity { gap: 8px; }
+  .main-nav a, .identity .text-link, .nav-login { font-size: 13px; }
+  .wordmark { font-size: 21px; gap: 8px; }
+  .wordmark .brand-symbol { width: 31px; height: 31px; }
+  .full-rows .expense-row { gap: 12px; }
+}
+
+@media (max-width: 870px) {
+  .masthead .nav-frame { height: 66px; }
+  .main-nav { position: fixed; inset: auto 0 0; z-index: 30; padding-bottom: env(safe-area-inset-bottom, 0px); height: auto; display: flex; justify-content: space-around; border-top: 1px solid var(--border); background-color: var(--card); gap: 0; }
+  .main-nav a, .main-nav a:last-child { display: flex; flex-direction: column; justify-content: center; gap: 4px; width: 20%; min-height: 63px; font-size: 11px; }
+  .main-nav a[aria-current]::after { display: none; }
+  .main-nav svg { display: block; }
+  .identity .account { width: 32px; height: 32px; margin-left: 0; }
+  .page { padding-top: 28px; padding-bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
+  .page-heading { margin-bottom: 20px; }
+  .overview .total-panel { min-height: 222px; background-size: auto, auto 120%; }
+  .overview .total-head .total-value { font-size: 36px; }
+  .today-total strong { font-size: 17px; }
+  .comparison { font-size: 12px; }
+  .expense-row, .full-rows .expense-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 10px; }
+  .expense-row > svg { display: none; }
+  .expense-row .category-icon, .expense-row .row-text { grid-row: 1 / 3; }
+  .expense-row .row-date { grid-column: 3; grid-row: 2; text-align: end; font-size: 12px; }
+  .expense-row .row-amount { grid-column: 3; grid-row: 1; }
+  .more-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .review-grid { grid-template-columns: minmax(0, 1fr) 300px; }
+  .quick-entry input { font-size: 16px; }
+}
+
+@media (max-width: 745px) {
+  .overview, .review-grid, .settings-grid, .goal-grid { grid-template-columns: minmax(0, 1fr); }
+  .page-heading { flex-wrap: wrap; }
+  .page-heading .actions { gap: 9px; }
+  .review-column { gap: 16px; }
+  .settings-grid, .goal-grid { gap: 16px; }
+  .filters { grid-template-columns: minmax(0, 1fr) auto; }
+  .search-field { grid-column: 1 / -1; }
+  .page-heading .btn { padding-inline: 12px; }
+  .field input:not([type="range"]), .field select, .filters select, .history .filters select, .search-field input { font-size: 16px; }
+  .field input[type="date"] { appearance: none; min-width: 0; }
+}
+
+@media (max-width: 580px) {
+  .frame, .page { padding-inline: 16px; }
+  .page { padding-top: 23px; }
+  .masthead .nav-frame { height: 61px; }
+  .wordmark { font-size: 19px; gap: 6px; }
+  .wordmark .brand-symbol { width: 28px; height: 28px; }
+  .identity { gap: 7px; }
+  .identity .text-link, .nav-login { font-size: 12px; min-height: 42px; gap: 0; }
+  .identity .text-link svg { display: none; }
+  .identity .mode { font-size: 11px; padding: 4px 6px; }
+  .page-heading h1 { font-size: 29px; }
+  .page-heading:has(.month-picker) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+  .page-heading:has(.month-picker) .actions { display: contents; }
+  .page-heading .month-picker { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; justify-content: space-between; }
+  .month-picker .icon-btn { width: 42px; }
+  .panel, .budget-panel, .overview .total-panel { padding: 18px; border-radius: 16px; }
+  .chart { padding-top: 28px; }
+  .graph-space { min-height: 127px; gap: 9px; }
+  .graph-tooltip { min-width: 0; padding: 8px; font-size: 11px; }
+  .graph-tooltip span { gap: 5px; }
+  .axis-y, .axis-x { font-size: 11px; }
+  .chart-legend { margin-top: 39px; }
+  .overview .total-panel { min-height: 204px; gap: 24px; padding: 21px; background-size: auto, auto 118%, auto; background-position: center, right 34%, center; }
+  .overview .goal-link { gap: 19px; }
+  .overview .goal-link .rings { width: 44%; }
+  .overview .goal-link ul { gap: 10px; }
+  .overview .ring-label { font-size: 13px; }
+  .overview .ring-figures { font-size: 12px; }
+  .overview .budget-stats .rings { width: 88px; }
+  .overview .budget-panel { gap: 15px; }
+  .overview .budget-value { font-size: 26px; }
+  .overview .overview-today { gap: 15px; }
+  .overview .ask-link { padding: 9px 12px; font-size: 13px; }
+  .overview .today-total { min-width: 59px; }
+  .overview .total-head h2, .overview .today-total > span { font-size: 14px; }
+  .overview .comparison { font-size: 12px; }
+  .overview .total-head { gap: 6px; }
+  .overview .total-head .total-value { font-size: 33px; margin: 6px 0 7px; }
+  .comparison { font-size: 12px; gap: 4px; }
+
+  .panel h2 { font-size: 17px; }
+  .full-rows .row-text > span, .expense-row .row-text > span { font-size: 12px; }
+  .expense-row .row-amount, .expense-row .row-text strong { font-size: 14px; }
+  .category-icon { height: 35px; width: 35px; border-radius: 11px; }
+  .category-list a { gap: 10px; }
+  .history .result-summary h2 { font-size: 22px; }
+  .review-navigation { display: flex; justify-content: space-between; }
+  .segmented button { padding-inline: 13px; }
+  .editor-dialog { --pad: 20px; max-height: calc(100dvh - 28px); }
+  .field-pair, .field-pair.even, .split-summary { gap: 10px; }
+  .form-actions { gap: 9px; }
+  .form-actions .btn { padding: 9px 11px; }
+  .form-actions .text-link { font-size: 12px; }
+  .line-item { grid-template-columns: minmax(0, 1fr) 32px; gap: 5px 8px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+  .line-item .field-pair { grid-column: 1 / -1; }
+  .line-item .icon-btn { grid-area: 2 / 2; }
+  .line-item > .field { grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 10px; }
+  .expense-actions .small { flex-basis: 100%; }
+  .error-copy { font-size: 14px; }
+  [data-sonner-toaster] { --mobile-offset-bottom: 84px !important; }
+}
+
+@media (max-width: 425px) {
+  .identity .start-local span { display: none; }
+  .identity .start-local::after { content: "Start tracking"; font-size: 12px; }
+  .identity:has(.start-local) .nav-login { display: none; }
+  .page-heading:has(.actions) .actions { width: 100%; }
+  .page-heading .actions .btn { flex: 1; }
+  .overview .page-heading .actions .btn { flex: none; }
+  .overview .total-head .total-value { font-size: 36px; }
+  .total-head > div:first-child { min-width: 0; }
+  .today-total { max-width: 42%; overflow-wrap: anywhere; }
+  .today-total strong { font-size: 16px; }
+  .category-list a { grid-template-columns: auto minmax(0, 1fr) 32px minmax(53px, auto); gap: 7px; }
+  .more-filters .field { font-size: 13px; }
+}
+
+@media (max-width: 370px) {
+  .frame, .page { padding-inline: 12px; }
+  .identity .start-local::after { content: "Start"; }
+  .overview .total-head .total-value { font-size: 28px; }
+  .overview .total-panel { min-height: 186px; background-size: auto, auto 106%, auto; padding: 16px; }
+  .overview .ring-figures { gap: 3px; }
+  .overview .goal-link { gap: 11px; }
+  .overview .overview-today { gap: 10px; }
+  .overview .ask-link { font-size: 12px; padding: 8px 9px; }
+  .overview .ask-link svg { display: none; }
+  .segmented button { padding-inline: 9px; }
+  .field-pair, .field-pair.even, .more-filters { grid-template-columns: minmax(0, 1fr); }
+  .form-actions .text-link.destructive { flex-basis: 100%; }
+  .line-item .field-pair { grid-template-columns: minmax(0, 1fr) 86px; }
+  .panel, .overview .total-panel { padding: 16px; }
+}

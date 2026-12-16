@@ -1,139 +1,92 @@
-"use client";
+"use client"
 
-import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { logout } from "@/app/(auth)/actions";
-import { LogOut } from "lucide-react";
-import { useTheme } from "next-themes";
-import { useState } from "react";
-import { toast } from "sonner";
+import Link from "next/link"
+import { useTheme } from "next-themes"
+import { useState } from "react"
+import { toast } from "sonner"
+import { logout } from "@/app/(auth)/actions"
+import { useLedger } from "@/components/Workspace"
+import { ExportButton } from "@/components/ExportButton"
+import { CoachKeySettings, useCoachKey } from "@/components/CoachKey"
+import { Confirm, FormError, useSubmit } from "@/components/ui/modal"
+import { currencies, type Currency } from "@/lib/ledger"
+import { canSignIn } from "@/lib/supabase/config"
 
-type Props = {
-  name: string;
-  email: string;
-  currency: string;
-};
-
-export default function SettingsClient({ name, email, currency }: Props) {
-  const { theme, setTheme } = useTheme();
-  const [displayName, setDisplayName] = useState(name);
-  const [selectedCurrency, setSelectedCurrency] = useState(currency);
-
-  const handleSaveProfile = async () => {
-    try {
-      const res = await fetch("/api/settings/profile", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: displayName }),
-      });
-      if (!res.ok) throw new Error("Failed to save");
-      toast.success("Profile updated successfully!");
-    } catch {
-      toast.error("Failed to update profile.");
-    }
-  };
-
-  const handleSavePreferences = async () => {
-    try {
-      const res = await fetch("/api/settings/preferences", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ currency: selectedCurrency }),
-      });
-      if (!res.ok) throw new Error("Failed to save preferences");
-      toast.success("Preferences saved successfully!");
-    } catch {
-      toast.error("Failed to update preferences.");
-    }
-  };
-
-  return (
-    <DashboardLayout>
-      <div className="flex flex-col gap-8 flex-1 max-w-4xl w-full mx-auto">
-        <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-        <Card className="glass">
-          <CardHeader>
-            <CardTitle>Profile Information</CardTitle>
-            <CardDescription>Update your personal details.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="name">Name</Label>
-              <Input
-                id="name"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" value={email} disabled className="opacity-60" />
-              <p className="text-xs text-muted-foreground">Email cannot be changed here.</p>
-            </div>
-          </CardContent>
-          <CardFooter className="border-t border-border/50 pt-4">
-            <Button onClick={handleSaveProfile}>Save Changes</Button>
-          </CardFooter>
-        </Card>
-        <Card className="glass">
-          <CardHeader>
-            <CardTitle>Preferences</CardTitle>
-            <CardDescription>Manage currency and theme settings.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="currency">Default Currency</Label>
-              <Select value={selectedCurrency} onValueChange={(val) => setSelectedCurrency(val ?? selectedCurrency)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select a currency" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="INR">₹ Indian Rupee (INR)</SelectItem>
-                  <SelectItem value="USD">$ US Dollar (USD)</SelectItem>
-                  <SelectItem value="EUR">€ Euro (EUR)</SelectItem>
-                  <SelectItem value="GBP">£ British Pound (GBP)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="theme">Theme</Label>
-              <Select value={theme} onValueChange={(val) => setTheme(val ?? "system")}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select a theme" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="light">Light</SelectItem>
-                  <SelectItem value="dark">Dark</SelectItem>
-                  <SelectItem value="system">System</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </CardContent>
-          <CardFooter className="border-t border-border/50 pt-4">
-            <Button onClick={handleSavePreferences}>Update Preferences</Button>
-          </CardFooter>
-        </Card>
-        <Card className="border-destructive/20 bg-destructive/5 glass">
-          <CardHeader>
-            <CardTitle className="text-destructive">Danger Zone</CardTitle>
-            <CardDescription>Irreversible actions.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex flex-col sm:flex-row items-center gap-4 justify-between">
-              <div className="text-sm">Sign out of your account on this device.</div>
-              <form action={logout}>
-                <Button variant="outline" type="submit" className="text-destructive hover:bg-destructive/10 border-destructive/20">
-                  <LogOut className="w-4 h-4 mr-2" /> Log Out
-                </Button>
-              </form>
-            </div>
-          </CardContent>
-        </Card>
+export default function SettingsClient() {
+  const { data, mode, busy, email, switchMode, change, clear } = useLedger()
+  const { theme, setTheme } = useTheme()
+  const { disconnect } = useCoachKey()
+  const [name, setName] = useState(data.settings.name)
+  const [currency, setCurrency] = useState(data.settings.currency)
+  const [confirm, setConfirm] = useState(false)
+  const { error, run } = useSubmit()
+  const changed = currency !== data.settings.currency || name.trim() !== data.settings.name
+  const isDemo = mode === "demo"
+  return <>
+    <header className="page-heading"><h1>Settings</h1></header>
+    <div className="settings-grid">
+      <div className="review-column">
+      <section className="panel">
+        <h2>Preferences</h2>
+        <form className="form-stack" onSubmit={e => {
+          e.preventDefault()
+          void run(async () => {
+            await change({ type: "settings", settings: { name: name.trim(), currency } })
+            setName(name.trim())
+            toast.success("Preferences saved")
+          })
+        }}>
+          <label className="field">Name
+            <input value={name} maxLength={80} onChange={e => setName(e.target.value)} autoComplete="given-name"/>
+          </label>
+          <label className="field">Display currency
+            <select value={currency} onChange={e => setCurrency(e.target.value as Currency)}>
+              {currencies.map(c => <option key={c} value={c}>{new Intl.DisplayNames("en", { type: "currency" }).of(c)} ({c})</option>)}
+            </select>
+          </label>
+          <p className="subtle">Changing the symbol leaves past amounts unchanged. There’s no currency conversion.</p>
+          <label className="field">Appearance
+            <select value={theme || "system"} onChange={e => setTheme(e.target.value)}>
+              <option value="system">Match device</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+          </label>
+          <FormError error={error}/>
+          <button className="btn" disabled={busy || !changed}>Save preferences</button>
+        </form>
+      </section>
+        <section className="panel">
+          <h2>{isDemo ? "Demo" : mode === "account" ? "Your account" : "On this device"}</h2>
+          <p className="subtle">{isDemo ? "Sample purchases and any edits stay in this tab. Your own ledger is separate." :
+            mode === "local" ? "Saved in this browser only. Other people using this browser profile can see your entries. Clearing site data removes them." :
+            "Signed in as " + email + ". Your ledger syncs with Supabase."}</p>
+          {mode !== "account" ? <div className="actions">
+            <button disabled={busy} className="btn" onClick={() => switchMode(isDemo ? "local" : "demo")}>
+              {isDemo ? "Use my own data" : "View demo"}
+            </button>
+            {canSignIn && <Link href="/login" className="text-link">Sign in</Link>}
+          </div> : <form action={logout} onSubmit={() => { disconnect(); sessionStorage.removeItem("habitcoach.signedIn") }}>
+            <button type="submit" className="btn secondary">Sign out</button>
+          </form>}
+          {canSignIn && mode !== "account" && <p className="subtle">Signing in opens a separate account. Local entries stay in this browser.</p>}
+        </section>
+        <section className="panel">
+          <h2>Data</h2>
+          <p className="subtle">{data.expenses.length} {data.expenses.length === 1 ? "expense" : "expenses"} · {data.goals.length} {data.goals.length === 1 ? "goal" : "goals"}</p>
+          <div className="actions">
+            <ExportButton rows={data.expenses}/>
+            {mode !== "account" && <button className="text-link destructive" disabled={busy} onClick={() => setConfirm(true)}>
+              {isDemo ? "Reset demo" : "Clear local data"}
+            </button>}
+          </div>
+        </section>
       </div>
-    </DashboardLayout>
-  );
+      <CoachKeySettings/>
+    </div>
+    {mode !== "account" && confirm && <Confirm title={isDemo ? "Reset demo?" : "Clear this browser’s ledger?"}
+      action={isDemo ? "Reset demo" : "Clear local data"} close={() => setConfirm(false)} busy={busy}
+      description={isDemo ? "Only changes to this tab’s sample records will be removed." : "All local expenses, goals and the budget will be deleted. This can’t be undone."}
+      confirm={async () => { clear(); setConfirm(false) }} />}
+  </>
 }
