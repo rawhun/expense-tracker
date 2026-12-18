@@ -27,8 +27,8 @@ async function loadProfile({ db, user }: Session) {
   const { data, error } = await db.from("users").select("name, currency").eq("id", user.id).maybeSingle()
   if (error) throw error
   if (data) return data
-  // Older accounts predate the profile trigger. Do not overwrite a concurrent insert.
-  const profile = { id: user.id, email: user.email, name: user.user_metadata.name || "", currency: "INR" }
+  // First verified visit provisions the profile. Concurrent logins cannot replace it.
+  const profile = { id: user.id, email: user.email, name: typeof user.user_metadata.name === "string" ? user.user_metadata.name.slice(0, 80) : "", currency: "INR" }
   const created = await db.from("users").upsert(profile, { onConflict: "id", ignoreDuplicates: true })
   if (created.error) throw created.error
   const result = await db.from("users").select("name, currency").eq("id", user.id).single()

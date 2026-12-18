@@ -25,8 +25,8 @@ export async function signup(form: FormData) {
   const email = String(form.get("email") || "").trim()
   const password = String(form.get("password") || "")
   const name = String(form.get("name") || "").trim()
-  if (!email || !name || name.length > 80 || password.length < 6) {
-    redirect("/register?message=" + encodeURIComponent("Enter your name, email and a password of at least six characters."))
+  if (!email || !name || name.length > 80 || password.length < 8 || password.length > 256) {
+    redirect("/register?message=" + encodeURIComponent("Enter your name, email and a password of at least eight characters."))
   }
   const db = await createClient()
   const site = process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL

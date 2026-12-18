@@ -114,7 +114,8 @@
 @media (max-width: 425px) {
   .identity .start-local span { display: none; }
   .identity .start-local::after { content: "Start tracking"; font-size: 12px; }
-  .identity:has(.start-local) .nav-login { display: none; }
+  .identity:has(.nav-login) .start-local { display: none; }
+  .identity .nav-login { padding-inline: 6px; color: var(--primary); }
   .page-heading:has(.actions) .actions { width: 100%; }
   .page-heading .actions .btn { flex: 1; }
   .overview .page-heading .actions .btn { flex: none; }

@@ -37,9 +37,9 @@ Go to **Settings → Coach API key**. Choose OpenAI or Groq and select **Use for
 
 ## Optional Supabase sync
 
-For a new Supabase project, apply the SQL files in [supabase/migrations](supabase/migrations) in order. Do not reapply migrations already installed. Enable email/password auth, set your site URL and allow the callback `https://your-host/api/auth/callback` (or localhost in development).
+For a new empty Supabase project, run [fresh-install.sql](supabase/fresh-install.sql) once. It provisions only the three tables used by the app, indexes and ownership policies. The migrations folder is historical. Do not mix the two installation paths or reapply them to the live database. Enable email/password auth, set your site URL and allow the callback `https://your-host/api/auth/callback` (or localhost in development).
 
-Copy [.env.example](.env.example) to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `NEXT_PUBLIC_SITE_URL` to your site’s origin. Use a publishable/anon key only. Restart or rebuild after changes. On Vercel, set these in project settings before rebuilding. With the first two variables absent, the app runs in demo and browser-only modes.
+Copy [.env.example](.env.example) to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or `NEXT_PUBLIC_SUPABASE_ANON_KEY` for legacy projects) and `NEXT_PUBLIC_SITE_URL` to your site’s origin. Use a publishable/anon key only. Restart or rebuild after changes. On Vercel, set these in project settings before rebuilding. With the first two variables absent, the app runs in demo and browser-only modes.
 
 The [ledger endpoint](app/api/ledger/route.ts) verifies the signed-in user, scopes operations to that user, and uses existing row-level policies. A split is inserted in one statement. Client-generated IDs prevent a lost response from duplicating a retried purchase. The budget is in user metadata. The app records current goal balances, not a history of deposits. It does not access bank accounts.
 

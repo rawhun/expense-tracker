@@ -15,6 +15,7 @@ export function AccountForm({ register = false, message }: { register?: boolean;
   return <>
     <h1>{register ? "Create account" : "Sign in"}</h1>
     {typeof message === "string" && message && <p className="inline-note" role="status">{message}</p>}
+    <p className="subtle">{register ? "Keep expenses and goals in sync across devices." : "Open your private ledger on this device."}</p>
     <form className="form-stack" action={register ? signup : login}>
       {register && <label className="field">Name
         <input name="name" autoComplete="name" required maxLength={80}/>
@@ -24,8 +25,9 @@ export function AccountForm({ register = false, message }: { register?: boolean;
       </label>
       <label className="field">Password
         <input name="password" type="password" autoComplete={register ? "new-password" : "current-password"}
-          minLength={register ? 6 : undefined} required/>
+          minLength={register ? 8 : undefined} maxLength={256} required/>
       </label>
+      {register && <p className="small">Use at least 8 characters. Local and sample records stay separate.</p>}
       <Submit register={register}/>
     </form>
     <p className="subtle">{register ? "Already have an account? " : "New to HabitCoach? "}
