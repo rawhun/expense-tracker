@@ -8,6 +8,8 @@ import { useCoachKey } from "@/components/CoachKey"
 import { ExpenseList } from "@/components/ExpenseList"
 import { buildEvidence, providerPassages, redact, type Evidence, type Source } from "@/lib/coach/evidence"
 import { providerNames, type CoachResponse } from "@/lib/coach/contract"
+import { resolveEndpoint } from "@/lib/coach/custom"
+import { rerank } from "@/lib/coach/rank"
 import { dayKey } from "@/lib/calendar"
 
 function SourceRow({ item, cited }: { item: Source; cited: boolean }) {
@@ -66,7 +68,9 @@ function Result({ evidence, question }: { evidence: Evidence; question: string }
 
   const cited = answer?.citations || []
   const shown = [...new Set([...cited, ...evidence.ranked.map(s => s.id), ...(all ? evidence.sources.map(s => s.id) : [])])]
-  const name = active && providerNames[active.provider]
+  const name = active && (active.provider === "custom" ? "custom model" : providerNames[active.provider])
+  const candidates = providerPassages(evidence)
+  const preview = active?.provider === "custom" ? rerank(question, candidates) : candidates
   const label = answer?.method === "hybrid" ? "Keyword + semantic search" :
     answer?.method === "keyword-fallback" ? "Keyword search · semantic ranking unavailable" : "Keyword search"
   return <section className="panel coach-result" aria-label="Coach result">
@@ -91,12 +95,13 @@ function Result({ evidence, question }: { evidence: Evidence; question: string }
         </div>
       </div>}
       {!answer && active && <div className="consent">
+        <p className="small">{active.model} · {active.provider === "custom" ? resolveEndpoint(active.target) : providerNames[active.provider]}</p>
         <details>
           <summary>Preview what goes to {name}</summary>
           <p>Question · {question}</p>
-          <ul>{providerPassages(evidence).map(f => <li key={f.id}>{f.id} · {f.text}</li>)}</ul>
+          <ul>{preview.map(f => <li key={f.id}>{f.id} · {f.text}</li>)}</ul>
         </details>
-        <p className="small">Your key, question and {evidence.sources.length} selected {evidence.sources.length === 1 ? "source" : "sources"} go through this site’s server. {active.semantic && evidence.sources.length > 1 ? "Includes embedding and generation requests. " : ""}Provider charges apply.</p>
+        <p className="small">{active.provider === "custom" && active.target.auth === "none" ? "Your question" : "Your key, question"} and {preview.length} selected {preview.length === 1 ? "source" : "sources"} {active.provider === "custom" ? "go directly to this endpoint from your browser." : "go through this site’s server."} {active.semantic && preview.length > 1 ? "Includes embedding and generation requests. " : ""}Provider charges may apply.</p>
         {waiting ? <button className="btn secondary" onClick={() => {
           request.current?.abort()
           request.current = null
@@ -167,7 +172,7 @@ export default function CoachPage() {
     <header className="page-heading">
       <h1>Coach</h1>
       <Link href="/settings#coach-key" className="btn secondary">
-        <KeyRound size={16}/>{active ? providerNames[active.provider] + " key" : "Add API key"}
+        <KeyRound size={16}/>{active ? active.provider === "custom" ? "Custom model" : providerNames[active.provider] + " key" : "Add API key"}
       </Link>
     </header>
     <div className="coach-grid">
@@ -190,7 +195,7 @@ export default function CoachPage() {
             <button className="btn" disabled={!draft.trim()} aria-label={receipt ? "Review expense" : "Search ledger"}>{receipt ? "Review" : "Ask"} <ArrowRight size={16}/></button>
           </form>
           {issue && <p role="alert" className="error-copy">{issue}</p>}
-          <span className="small"><LockKeyhole size={14}/> Search here or type “Spent 350” to draft an expense. Only “Explain” sends data to a provider.</span>
+          <span className="small"><LockKeyhole size={14}/> Search here or type “Spent 350” to draft an expense. Only “Explain” sends ledger data to a provider.</span>
         </section>
         {!receipt && (evidence ? <Result key={[question, dayKey(today), active?.provider, evidence.sources.map(s => s.text).join("|")].join(":")}
           evidence={evidence} question={question}/> : <section className="panel starter">

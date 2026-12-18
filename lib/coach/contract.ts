@@ -2,7 +2,7 @@ import { z } from "zod"
 
 export const providers = ["openai", "groq"] as const
 export type Provider = (typeof providers)[number]
-export const providerNames = { openai: "OpenAI", groq: "Groq" }
+export const providerNames = { openai: "OpenAI", groq: "Groq", custom: "Custom" }
 export const models = { openai: "gpt-4.1-mini", groq: "openai/gpt-oss-20b" }
 export const embeddingModel = "text-embedding-3-small"
 
@@ -11,10 +11,15 @@ export function validKey(value: string, provider: Provider) {
     (provider === "openai" ? /^sk-[a-zA-Z0-9_-]+$/ : /^gsk_[a-zA-Z0-9_-]+$/).test(value)
 }
 
+export const modelName = z.string().trim().min(1).max(200)
+  .regex(/^[\p{L}\p{N}_][\p{L}\p{N}_./@:+-]*$/u)
+  .refine(v => !v.includes("..") && !/^(sk-|gsk_)/i.test(v))
+
 const id = z.string().regex(/^S([1-9]|1\d|20)$/)
 export const coachRequest = z.object({
   provider: z.enum(providers),
   semantic: z.boolean(),
+  model: modelName.optional(),
   question: z.string().trim().min(2).max(420),
   facts: z.array(z.object({
     id, text: z.string().trim().min(1).max(480),

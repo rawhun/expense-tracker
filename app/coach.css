@@ -72,3 +72,9 @@
   .exact-answer { font-size: 19px; }
   .coach-info-copy > * + * { margin-top: 12px; }
 }
+
+.key-settings fieldset { min-inline-size: 0; }
+.target-review { display: grid; gap: 12px; background: var(--muted); padding: 14px; border-radius: 12px; }
+.target-review strong, .connection-state div, .consent, .explanation { min-width: 0; overflow-wrap: anywhere; }
+.target-review strong { display: block; color: var(--ink); }
+.coach-result .consent { grid-template-columns: minmax(0,1fr); }
