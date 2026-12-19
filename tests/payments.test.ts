@@ -49,7 +49,10 @@ test("skips secrets, failures, incoming amounts, unsupported and ambiguous messa
     "Rs. 420 credited to your account", "Paid ₹150 and paid ₹30", "Paid ₹150 or INR 300", "Avl Bal Rs 120.00",
     "Paid via UPI. Avl Bal ₹800", "Pending payment of ₹300", "Paid 300", "Paid ₹0", "Paid ₹3.999", "Paid ₹1,10",
     "Paid ₹10e2", "Paid -₹0", "Paid -₹500 to Cafe", "Paid ₹500- to Cafe", "Paid ₹-500 to Cafe",
-    "Paid −₹500 to Cafe", "₹50 debited from your bank but not successful", "You have not successfully paid ₹20",
+    "Paid −₹500 to Cafe", "Paid (₹500) to Cafe", "Paid ₹500-CR to Cafe",
+    "₹50 debited from your bank but not successful", "You have not successfully paid ₹20",
+    "Your bank has not yet been debited INR 20",
+    "Paid ₹500 to Cafe\u202e",
     "Paid ₹500 to Alice via UPI; balance INR 10; another ₹30",
     "Spent ₹200. CashBack ₹20", "Paid ₹100" + " ".repeat(2000),
   ]) assert.ok(parsePayment(sample).error, sample)
