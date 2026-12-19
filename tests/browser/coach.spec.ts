@@ -131,6 +131,70 @@ test("Groq stays optional, a failed request preserves the result, and switching 
   await expect(page.locator(".exact-answer")).toContainText("No expenses")
 })
 
+test("custom provider uses the chosen model and origin, with real evidence only after consent", async ({ page }) => {
+  const endpoint = "https://mock-provider.example/v1/chat/completions"
+  const secret = "fake-custom-token-that-is-not-real"
+  const question = "What changed this month?"
+  let calls = 0
+  let serverCalls = 0
+  await page.route("**/api/coach", route => { serverCalls++; return route.abort() })
+  await page.route("https://mock-provider.example/**", async route => {
+    const request = route.request()
+    const cors = {
+      "access-control-allow-origin": "http://127.0.0.1:3847",
+      "access-control-allow-methods": "POST, OPTIONS",
+      "access-control-allow-headers": "authorization,content-type",
+    }
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors })
+    calls++
+    expect(request.url()).toBe(endpoint)
+    expect(request.method()).toBe("POST")
+    expect(request.headers().authorization).toBe("Bearer " + secret)
+    expect(request.headers().referer).toBeUndefined()
+    expect(request.headers().cookie).toBeUndefined()
+    const body = request.postDataJSON()
+    expect(body.model).toBe("local/reasoner:7b")
+    expect(JSON.stringify(body)).not.toContain(secret)
+    const prompt = JSON.parse(body.messages.find((message: { role: string }) => message.role === "user").content)
+    if (calls === 1) {
+      expect(prompt.question).toBe("What did I spend?")
+      expect(prompt.evidence).toEqual([{ id: "S1", kind: "period", text: "Fictional example: ₹100 spent on groceries." }])
+    } else {
+      expect(prompt.question).toBe(question)
+      expect(prompt.evidence).toHaveLength(6)
+      const preview = await page.locator(".consent li").allInnerTexts()
+      expect(preview).toEqual(prompt.evidence.map((f: { id: string; text: string }) => f.id + " · " + f.text))
+    }
+    const citation = prompt.evidence[0].id
+    const content = JSON.stringify({ insight: "Review your spending totals.", nextStep: "", citations: [citation] })
+    await route.fulfill({ headers: cors, json: { choices: [{ message: { content } }] } })
+  })
+
+  await setup(page)
+  await page.getByRole("link", { name: "Add API key" }).click()
+  await page.getByLabel("Provider", { exact: true }).selectOption("custom")
+  await page.getByLabel("API URL", { exact: true }).fill("https://mock-provider.example/v1")
+  await page.getByLabel("Model name", { exact: true }).fill("local/reasoner:7b")
+  await page.getByLabel("Custom API key", { exact: true }).fill(secret)
+  await button(page, "Test connection").click()
+  await expect(page.getByText("Connected. The model returned a verified citation.")).toBeVisible()
+  expect(calls).toBe(1)
+  await button(page, "Use for this tab").click()
+  await expect(page.getByText("Custom key in memory")).toBeVisible()
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, document.cookie, location.href, document.body.innerText]))).not.toContain(secret)
+  await coach(page)
+  await button(page, question).click()
+  await page.getByText("Preview what goes to custom model").click()
+  await expect(page.locator(".consent li")).toHaveCount(6)
+  expect(calls).toBe(1)
+  await button(page, "Explain with custom model").click()
+  await expect(page.locator(".explanation")).toContainText("Review your spending totals.")
+  expect(calls).toBe(2)
+  expect(serverCalls).toBe(0)
+  await page.reload()
+  await expect(page.getByRole("link", { name: "Add API key" })).toBeVisible()
+})
+
 test("real Coach route accepts the current origin and rejects other sites without calling a provider", async ({ page }) => {
   await setup(page)
   const status = await page.evaluate(async () => {

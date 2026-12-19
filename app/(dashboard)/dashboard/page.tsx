@@ -10,6 +10,7 @@ import { SpendingChart } from "@/components/SpendingChart"
 import { dayKey, displayDate, shiftDay, shiftMonth } from "@/lib/calendar"
 import { money } from "@/lib/ledger"
 import { report } from "@/lib/reports"
+import { looksLikeAlert } from "@/lib/payments"
 
 export default function Dashboard() {
   const { today, data, open, mode } = useLedger()
@@ -22,10 +23,13 @@ export default function Dashboard() {
   const difference = month.total - month.prior
   const prevDate = shiftDay(month.previousEnd, -1)
   const comparison = month.current ? (prevDate.getDate() > 1 ? "1–" : "") + displayDate(prevDate) : displayDate(prevDate, { month: "long" })
-  const add = (input?: string) => open({
-    type: "expense", text: input, day: month.current ? undefined : dayKey(month.start),
-    onSaved: input ? () => setText("") : undefined,
-  })
+  const add = (input?: string) => {
+    if (input && looksLikeAlert(input)) setText("")
+    open({
+      type: "expense", text: input, day: month.current ? undefined : dayKey(month.start),
+      onSaved: input ? () => setText("") : undefined,
+    })
+  }
   return (
     <>
       <header className="page-heading">
@@ -86,10 +90,12 @@ export default function Dashboard() {
             if (text.trim()) add(text)
           }}>
             <ReceiptText size={18} aria-hidden="true"/>
-            <input value={text} maxLength={500} onChange={e => setText(e.target.value)}
+            <input value={text} maxLength={2000} onChange={e => setText(e.target.value)}
+              autoComplete="off" spellCheck={false}
               aria-label="Quick expense" placeholder={"Try “Coffee " + money(16000, currency) + "”"} />
             <button className="icon-btn" aria-label="Review expense" disabled={!text.trim()}><ArrowRight size={17}/></button>
           </form>
+          <Link href="/payments" className="text-link payment-entry-link">Review a payment text <ArrowRight size={14}/></Link>
           {month.rows.length > 0 ? <ExpenseList rows={month.rows.slice(0, 5)}/> :
             <p className="subtle">Enter a description and amount above to review a purchase.</p>}
         </section>

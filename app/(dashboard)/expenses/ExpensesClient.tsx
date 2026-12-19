@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { z } from "zod"
 import { Plus, ReceiptText, Search, SlidersHorizontal, X } from "lucide-react"
 import { ExpenseList } from "@/components/ExpenseList"
@@ -53,6 +54,7 @@ export default function ExpensesClient({ params }: { params: Query }) {
     <header className="page-heading">
       <h1>Expenses</h1>
       <div className="actions">
+        <Link href="/payments" className="btn secondary"><ReceiptText size={16}/>Payment text</Link>
         <ExportButton rows={rows}/>
         <button className="btn" onClick={() => open({ type: "expense" })}><Plus size={18}/> Add expense</button>
       </div>

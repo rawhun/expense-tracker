@@ -24,7 +24,7 @@ export function Navigation() {
         <Brand />
         <nav aria-label="Main" className="main-nav">
           {pages.map(({ label, href, Icon }) => (
-            <Link key={href} href={href} aria-current={(path === href ||
+            <Link key={href} href={href} aria-current={(path === href || (path === "/payments" && href === "/expenses") ||
               (path === "/" && href === "/dashboard")) ? "page" : undefined}>
               <Icon size={20} aria-hidden="true" />{label}
             </Link>
@@ -33,7 +33,7 @@ export function Navigation() {
         <div className="identity">
           {mode === "demo" && <>
             <Link href="/settings" className="mode" aria-label="Demo settings">Demo</Link>
-            <button disabled={busy} aria-label="Use my own data" className="text-link start-local" onClick={() => switchMode("local")}>
+            <button disabled={busy} aria-label="Use my own data" className="text-link start-local" onClick={() => switchMode("local", path === "/payments")}>
               <span>Use my own data</span><ChevronRight size={15} />
             </button>
           </>}

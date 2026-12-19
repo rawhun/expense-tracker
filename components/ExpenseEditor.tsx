@@ -1,6 +1,8 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import Link from "next/link"
+import { looksLikeAlert } from "@/lib/payments"
 import { ArrowRight, Plus, Split, Trash2, X } from "lucide-react"
 import { toast } from "sonner"
 import { categories, cents, decimal, money, paymentMethods, type Expense } from "@/lib/ledger"
@@ -12,7 +14,7 @@ import { Confirm, FormError, Modal, useSubmit } from "./ui/modal"
 type Props = { text?: string; day?: string; expense?: Expense; close: () => void; onSaved?: () => void }
 
 export function ExpenseEditor({ text = "", day, expense, close, onSaved }: Props) {
-  const { data, change, busy, today } = useLedger()
+  const { data, change, busy, today, reviewText } = useLedger()
   const { currency } = data.settings
   const [draft, setDraft] = useState<Draft>(() => {
     if (expense) return editDraft(expense)
@@ -41,6 +43,10 @@ export function ExpenseEditor({ text = "", day, expense, close, onSaved }: Props
 
   function parse() {
     if (!input.trim()) return
+    if (looksLikeAlert(input)) {
+      reviewText(input)
+      return
+    }
     const proposed = quickDraft(input, new Date(), currency, data.expenses)
     if (day && !/\b(?:today|yesterday)\b/i.test(input)) proposed.date = day
     setDraft(proposed)
@@ -102,6 +108,7 @@ export function ExpenseEditor({ text = "", day, expense, close, onSaved }: Props
           placeholder={"Coffee " + money(17500, currency) + " via UPI"} />
       </label>
       <p className="subtle">For several items, include each price. Try “tea 30, lunch 240”.</p>
+      <Link className="text-link" href="/payments" onClick={close}>Review a payment text <ArrowRight size={15}/></Link>
       <div className="form-actions">
         <button type="button" className="text-link" onClick={() => setManual(true)}>Enter manually</button>
         <button className="btn" disabled={!input.trim()}>Review <ArrowRight size={16}/></button>

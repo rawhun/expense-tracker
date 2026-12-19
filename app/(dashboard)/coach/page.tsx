@@ -11,6 +11,7 @@ import { providerNames, type CoachResponse } from "@/lib/coach/contract"
 import { resolveEndpoint } from "@/lib/coach/custom"
 import { rerank } from "@/lib/coach/rank"
 import { dayKey } from "@/lib/calendar"
+import { looksLikeAlert } from "@/lib/payments"
 
 function SourceRow({ item, cited }: { item: Source; cited: boolean }) {
   const { data, open } = useLedger()
@@ -124,7 +125,7 @@ function Result({ evidence, question }: { evidence: Evidence; question: string }
 }
 
 export default function CoachPage() {
-  const { data, today, mode, open } = useLedger()
+  const { data, today, mode, open, reviewText } = useLedger()
   const { active } = useCoachKey()
   const [draft, setDraft] = useState("")
   const [question, setQuestion] = useState("")
@@ -142,6 +143,13 @@ export default function CoachPage() {
   const evidence = useMemo(() => question ? buildEvidence(question, data, today) : null, [data, today, question])
   function ask(value: string) {
     const text = value.trim()
+    if (looksLikeAlert(text)) {
+      setDraft("")
+      setReceipt("")
+      setQuestion("")
+      reviewText(text)
+      return
+    }
     if (text.length < 2 || text !== redact(text)) {
       setQuestion("")
       setIssue("Enter a question without account numbers, keys or contact details.")

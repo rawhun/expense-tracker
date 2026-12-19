@@ -23,6 +23,14 @@ Open [localhost:3000](http://localhost:3000). Start on the demo to explore witho
 
 The demo uses session storage. A personal browser ledger uses local storage, shared by tabs in that browser profile on the same origin. These stores are **not encrypted vaults**. Clearing browser data or changing site domains can make the ledger unavailable. Export important entries first. Browser entries are not uploaded when you sign in.
 
+## Review a payment alert
+
+Open **Expenses → Payment text**, or paste a banking alert into the quick expense form. Try the built-in sample. The device looks for one completed outgoing payment, an explicit currency, an optional merchant, payment method and date. It skips security codes, failed or pending payments, incoming credits and ambiguous amounts. Unsupported message formats can be entered manually.
+
+Check **Where did you pay?**, the category, amount, date and destination ledger before saving. The alert itself is never submitted to the ledger or to a model. A matching saved payment requires confirmation, and an existing draft ID cannot be inserted again. The parser is conservative, not proof that a transaction exists. Only enter real expenses in your own ledger; use the demo for fictional examples.
+
+Native companions can open the first-party **/payments** page with a versioned fragment containing only a draft UUID, positive amount in integer minor units, explicit currency, and optional safe merchant, method and ISO date. The browser validates and removes the fragment before displaying the review. Nothing is saved automatically. The native apps are separate source projects; iPhone uses user-configured Shortcuts or manual sharing, while Android can offer an opt-in notification listener for selected payment apps.
+
 ## Coach and bring-your-own-key (BYOK)
 
 Go to **Settings → Coach API key**. Choose OpenAI, Groq or **Custom provider or local model**, enter the model ID, and select **Use for this tab**. This checks the configuration locally. For custom connections you can also run an optional, billable **Test connection** on a fictional example. In **Coach**, ask a question, open **Preview what goes to…**, and choose **Explain** if you want a provider response. Each request can incur charges on the selected provider account. Forget the key in Settings, reload, switch ledgers or sign out to clear it.
@@ -46,6 +54,8 @@ The endpoint must allow browser access (CORS) from your HabitCoach origin, accep
 For a new empty Supabase project, run [fresh-install.sql](supabase/fresh-install.sql) once. It provisions only the three tables used by the app, indexes and ownership policies. The migrations folder is historical. Do not mix the two installation paths or reapply them to the live database. Enable email/password auth, set your site URL and allow the callback `https://your-host/api/auth/callback` (or localhost in development).
 
 Copy [.env.example](.env.example) to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or `NEXT_PUBLIC_SUPABASE_ANON_KEY` for legacy projects) and `NEXT_PUBLIC_SITE_URL` to your site’s origin. Use a publishable/anon key only. Restart or rebuild after changes. On Vercel, set these in project settings before rebuilding. With the first two variables absent, the app runs in demo and browser-only modes.
+
+Keep email confirmation enabled. Supabase's [default email sender](https://supabase.com/docs/guides/auth/auth-smtp) is intended for limited testing with addresses on the project team. Configure custom SMTP or a Send Email hook before offering signup to the public. No provider credentials belong in the repository.
 
 The [ledger endpoint](app/api/ledger/route.ts) verifies the signed-in user, scopes operations to that user, and uses existing row-level policies. A split is inserted in one statement. Client-generated IDs prevent a lost response from duplicating a retried purchase. The budget is in user metadata. The app records current goal balances, not a history of deposits. It does not access bank accounts.
 

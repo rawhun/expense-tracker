@@ -1,7 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
+import { looksLikeAlert, parsePayment } from "@/lib/payments"
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { canSignIn } from "@/lib/supabase/config"
@@ -20,7 +21,11 @@ type Context = Workspace & {
   today: Date
   busy: boolean
   change: (input: Change) => Promise<void>
-  switchMode: (mode: BrowserMode) => void
+  switchMode: (mode: BrowserMode, stay?: boolean) => void
+  refresh: () => Promise<void>
+  reviewText: (text: string) => void
+  incoming: ReturnType<typeof parsePayment> | null
+  setIncoming: (incoming: ReturnType<typeof parsePayment> | null) => void
   clear: () => void
   open: (editor: Editor) => void
 }
@@ -38,9 +43,24 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [failure, setFailure] = useState("")
   const [today, setToday] = useState(() => new Date())
   const [busy, setBusy] = useState(false)
-  const [editor, open] = useState<Editor>(null)
+  const [editor, setEditor] = useState<Editor>(null)
+  const [incoming, setIncoming] = useState<ReturnType<typeof parsePayment> | null>(null)
+  const currentPath = usePathname()
+  useEffect(() => {
+    if (currentPath !== "/payments") setIncoming(null)
+  }, [currentPath])
   const writing = useRef(false)
   const router = useRouter()
+  function reviewText(raw: string) {
+    setIncoming(parsePayment(raw))
+    setEditor(null)
+    router.push("/payments")
+  }
+  function open(next: Editor) {
+    if (next?.type === "expense" && next.text && looksLikeAlert(next.text)) {
+      reviewText(next.text)
+    } else setEditor(next)
+  }
 
   const load = useCallback(async () => {
     setFailure("")
@@ -81,7 +101,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (document.querySelector('[role="dialog"]') || (e.target instanceof HTMLElement &&
         e.target.closest("input, textarea, select, button, [contenteditable=true]"))) return
       e.preventDefault()
-      open({ type: "expense" })
+      setEditor({ type: "expense" })
     }
     window.addEventListener("storage", sync)
     window.addEventListener("keydown", shortcut)
@@ -91,7 +111,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     }
   }, [workspace?.mode])
 
-  function switchMode(mode: BrowserMode) {
+  function switchMode(mode: BrowserMode, stay = false) {
     if (writing.current || workspace?.mode === "account") return
     try {
       const data = readBrowser(mode, new Date())
@@ -100,7 +120,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       setWorkspace({ data, mode })
       setFailure("")
       open(null)
-      router.push("/")
+      if (!stay) router.push("/")
     } catch {
       setFailure("Could not read browser storage. No saved records were replaced.")
     }
@@ -147,7 +167,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <LedgerContext.Provider value={{ ...workspace, today, busy, change, open, switchMode, clear }}>
+    <LedgerContext.Provider value={{ ...workspace, today, busy, change, open, switchMode, clear, reviewText, incoming, setIncoming, refresh: load }}>
       <a className="skip" href="#main">Skip to content</a>
       <Navigation />
       <CoachKeyProvider key={workspace.userId || workspace.mode}>

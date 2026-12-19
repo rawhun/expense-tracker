@@ -37,7 +37,14 @@ export async function signup(form: FormData) {
       emailRedirectTo: site ? new URL("/api/auth/callback", site).toString() : undefined,
     },
   })
-  if (error) redirect("/register?message=" + encodeURIComponent("Could not create the account. Check your email and password and retry."))
+  if (error) {
+    const message = error.code === "email_address_not_authorized"
+      ? "Email delivery is limited to project-team addresses until custom email delivery is configured."
+      : error.code === "over_email_send_rate_limit" || error.status === 429
+        ? "Too many signup emails. Please wait and try again later."
+        : "Could not create the account. Check your email and password and retry."
+    redirect("/register?message=" + encodeURIComponent(message))
+  }
   if (data.session) redirect("/dashboard")
   redirect("/login?message=" + encodeURIComponent("Check your email to finish creating your account."))
 }
