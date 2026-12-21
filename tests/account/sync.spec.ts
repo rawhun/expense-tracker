@@ -1,6 +1,24 @@
 import { test, expect } from "@playwright/test"
 import { randomUUID } from "node:crypto"
 
+test("signed-out mobile navigation aligns the login link with the settings icon", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.goto("/")
+  const login = page.getByRole("link", { name: "Sign in" })
+  await expect(login).toBeInViewport()
+  await expect(login).toHaveCSS("align-items", "center")
+  const positions = await login.evaluate(el => {
+    const link = el.getBoundingClientRect()
+    const text = new Range()
+    text.selectNodeContents(el)
+    const box = text.getBoundingClientRect()
+    return Math.abs((link.top + link.bottom - box.top - box.bottom) / 2)
+  })
+  expect(positions).toBeLessThan(3)
+  await login.click()
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible()
+})
+
 test("local Supabase fixture covers session ownership, retries, goals and sign-out", async ({ page }) => {
   const dialog = page.getByRole("dialog")
   const account = async () => {

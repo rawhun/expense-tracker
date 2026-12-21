@@ -103,7 +103,7 @@
   .account:hover { background: var(--accent-bg); }
   .account[aria-current] { border-color: var(--primary); color: var(--primary); }
   .identity .text-link, .nav-login { font-size: 13px; }
-  .nav-login { font-weight: 650; color: var(--ink); margin-left: 4px; }
+  .nav-login { display: inline-flex; align-items: center; white-space: nowrap; font-weight: 650; color: var(--ink); margin-left: 4px; }
   .nav-login:hover { text-decoration: underline; }
   .page-heading, .section-head, .between, .actions, .btn, .icon-btn, .text-link, .form-actions {
     display: flex; align-items: center; gap: 12px;
