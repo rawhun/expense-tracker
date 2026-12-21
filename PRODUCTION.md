@@ -6,8 +6,8 @@ This is a release candidate for a personal spending ledger. The code and automat
 
 - Account ledger operations require a verified Supabase session, owner-scoped row-level policies and matching record IDs. Account reads and auth responses are not publicly cached.
 - The ledger validates amounts in integer minor units, prevents currency relabelling while records exist, and checks record versions on edits and deletes. Budget and profile changes are separate operations; changing currency across concurrent writes is not a database transaction.
-- Local and demo stores stay separate. Backups export JSON and restore only into an empty device ledger; no automatic cloud uploads, overwrites or data deletion.
-- Connection loss is surfaced to the user. Unknown write outcomes require refresh before more writes. No silent retry or fallback to demo on account failure.
+- Device and account records stay separate. Signed-out users start with their device ledger, which is empty on first use. Backups export JSON and restore only into an empty device ledger; no automatic cloud uploads, overwrites or data deletion.
+- Connection loss is surfaced to the user. Unknown write outcomes require refresh before more writes. No silent retry or fallback to device storage on account failure.
 - Raw bank messages are parsed on-device. Native handoffs contain only a review draft; the server does not see the fragment. Explicit review and save are required.
 - AI calls require deliberate approval, support bounded requests/responses and reject mismatched citations, refused or truncated answers. Interpretations still need human judgment. Keys are tab-memory only.
 - A web manifest and icons support browser-specific standalone installation. The app does not service-worker-cache account data or promise offline account writes.

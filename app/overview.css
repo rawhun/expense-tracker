@@ -71,8 +71,11 @@
   .meter { height: 8px; background: var(--muted); border-radius: 15px; overflow: hidden; }
   .meter i { display: block; height: 100%; border-radius: inherit; background: var(--line); }
   .goal-preview { align-self: stretch; display: flex; flex-direction: column; }
-  .goal-preview .empty { min-height: 140px; padding-block: 20px 0; flex: 1; }
   .goal-link { display: flex; flex: 1; gap: clamp(16px, 1.6vw, 24px); align-items: center; padding-top: 18px; }
+  .empty-rings { flex: none; width: 39%; max-width: 150px; opacity: .35; }
+  .empty-rings svg { display: block; width: 100%; }
+  .goal-link .budget-empty .btn { padding-inline: 12px; }
+  .overview .recent-panel { align-self: stretch; }
   .goal-link .rings { width: 47%; max-width: 182px; }
   .goal-link ul { flex: 1; display: grid; gap: 13px; min-width: 0; }
   .goal-link li { display: grid; gap: 2px; min-width: 0; }

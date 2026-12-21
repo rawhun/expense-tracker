@@ -5,12 +5,12 @@ import { buildEvidence, providerPassages, redact } from "../lib/coach/evidence"
 import { planQuery } from "../lib/coach/query"
 import { bm25, cosine, rerank } from "../lib/coach/rank"
 import { parseWindow } from "../lib/coach/window"
-import { demoLedger } from "../lib/demo"
+import { generatedLedger } from "./fixtures/ledger"
 import { emptyLedger, type Expense, type Ledger } from "../lib/ledger"
 
 const now = localDay("2026-12-15")
-const demo = demoLedger(now)
-const ask = (q: string, data = demo) => buildEvidence(q, data, now)
+const fixture = generatedLedger(now)
+const ask = (q: string, data = fixture) => buildEvidence(q, data, now)
 function expense(label: string, amount: number, days = 0): Expense {
   return {
     id: crypto.randomUUID(), date: shiftDay(now, -days).toISOString(), amount,
@@ -30,7 +30,7 @@ test("the starter questions return reviewable local calculations", () => {
 
 test("dates are local, periods compare elapsed days and invalid dates never widen to a month", () => {
   function bounds(question: string) {
-    const p = parseWindow(question, now, demo.expenses)
+    const p = parseWindow(question, now, fixture.expenses)
     return [p.start, p.until, p.before, p.previousEnd].map(dayKey)
   }
   assert.deepEqual(bounds("this month"), ["2026-12-01", "2026-12-16", "2026-11-01", "2026-11-16"])
@@ -48,7 +48,7 @@ test("dates are local, periods compare elapsed days and invalid dates never wide
   assert.deepEqual(bounds("between 2026-12-13 and 2026-12-15"), ["2026-12-13", "2026-12-16", "2026-12-10", "2026-12-13"])
   assert.deepEqual(bounds("compare 2026-12-15 vs 2026-12-10"), ["2026-12-15", "2026-12-16", "2026-12-10", "2026-12-11"])
   for (const input of ["today and yesterday", "this month and last week", "this month on 2026-12-12", "last 7 days and last week", "between 2026-12-15 and 2026-12-10"]) {
-    assert.ok(parseWindow(input, now, demo.expenses).issue, input)
+    assert.ok(parseWindow(input, now, fixture.expenses).issue, input)
   }
 })
 
@@ -65,7 +65,7 @@ test("sums include every matching row before the retrieval cutoff and maintain e
 })
 
 test("merchant, payment method, tags and calendar filters intersect without leaking unrelated rows", () => {
-  const rows = (q: string) => planQuery(q, demo, now).rows
+  const rows = (q: string) => planQuery(q, fixture, now).rows
   assert.equal(rows("How much did I spend at Ikea via UPI?").length, 0)
   assert.equal(rows("What did I spend on tea?").length, 0)
   assert.deepEqual(rows("How much did I spend on taxis?").map(e => e.label), ["Uber", "Uber", "Uber"])
@@ -88,10 +88,10 @@ test("goals match partial names and budgets don't silently substitute dates or s
   assert.equal(ask("How much did I save last week?").sources.length, 0)
   assert.equal(ask("What is my travel budget?").sources.length, 0)
   assert.match(ask("Which goal is closest?").summary, /Japan trip/)
-  const changed = { ...demo, budget: { limit: 100, category: "Transport" } }
+  const changed = { ...fixture, budget: { limit: 100, category: "Transport" } }
   const budget = ask("How much of my transport budget remains?", changed)
   assert.match(budget.summary, /over the monthly limit/)
-  assert.deepEqual(budget.sources[0].records, demo.expenses.filter(e =>
+  assert.deepEqual(budget.sources[0].records, fixture.expenses.filter(e =>
     e.category === "Transport" && dayKey(new Date(e.date)) >= "2026-12-01").map(e => e.id))
 })
 
@@ -163,7 +163,7 @@ test("zero current-period spend still compares with recorded previous spend", ()
 })
 
 test("scenarios use exact matching rows, round once, show the named goal gap and never modify it", () => {
-  const original = structuredClone(demo)
+  const original = structuredClone(fixture)
   const result = ask("What if I spent 20% less on food delivery towards Japan?")
   assert.match(result.summary, /₹263\.20.*₹1,316.*Japan trip.*₹47,236\.80/)
   assert.equal(result.sources[0].records.length, 3)
@@ -175,5 +175,5 @@ test("scenarios use exact matching rows, round once, show the named goal gap and
   for (const q of ["What if I spent 20% less towards a car?", "What if I cut 200%?", "What if I cut -10%?", "What if I spent 1.5% less?", "What if I spent 20% more?", "What if I spend 20% less and 10% less?"]) {
     assert.deepEqual(ask(q).sources, [])
   }
-  assert.deepEqual(demo, original)
+  assert.deepEqual(fixture, original)
 })

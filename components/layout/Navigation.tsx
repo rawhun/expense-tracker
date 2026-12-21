@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { ChartNoAxesCombined, ChevronRight, CloudCheck, CloudOff, LoaderCircle, MessageCircle, PiggyBank, ReceiptText, Settings, Wallet } from "lucide-react"
+import { ChartNoAxesCombined, CloudCheck, CloudOff, LoaderCircle, MessageCircle, PiggyBank, ReceiptText, Settings, Wallet } from "lucide-react"
 import { useLedger } from "@/components/Workspace"
 import { Brand } from "@/components/Brand"
 import { canSignIn } from "@/lib/supabase/config"
@@ -17,7 +17,7 @@ const pages = [
 
 export function Navigation() {
   const path = usePathname()
-  const { mode, data, switchMode, busy, syncing, syncIssue } = useLedger()
+  const { mode, data, syncing, syncIssue } = useLedger()
   return (
     <header className="masthead">
       <div className="frame nav-frame">
@@ -31,13 +31,7 @@ export function Navigation() {
           ))}
         </nav>
         <div className="identity">
-          {mode === "demo" && <>
-            <Link href="/settings" className="mode" aria-label="Demo settings">Demo</Link>
-            <button disabled={busy} aria-label="Use my own data" className="text-link start-local" onClick={() => switchMode("local", path === "/payments")}>
-              <span>Use my own data</span><ChevronRight size={15} />
-            </button>
-          </>}
-          {mode === "local" && <Link className="mode" href="/settings">On this device</Link>}
+          {mode === "local" && <Link className="mode" aria-label="On this device" href="/settings">On this device</Link>}
           {mode === "account" && <Link href="/settings" className="sync-pill" aria-label={syncing ? "Syncing account" : syncIssue ? "Account sync unavailable" : "Account connected"}>
             {syncing ? <LoaderCircle className="animate-spin" size={15}/> : syncIssue ? <CloudOff size={16}/> : <CloudCheck size={17}/>}
             <span>{syncing ? "Syncing" : syncIssue ? "Sync issue" : "Synced"}</span>

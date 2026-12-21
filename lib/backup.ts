@@ -7,7 +7,7 @@ const backupSchema = z.strictObject({
   format: z.literal(format),
   version: z.literal(1),
   exportedAt: z.iso.datetime(),
-  source: z.enum(["local", "account", "demo"]),
+  source: z.enum(["local", "account"]),
   ledger: ledgerSchema,
 })
 export type Backup = z.infer<typeof backupSchema>
@@ -23,7 +23,6 @@ export function parseBackup(raw: string) {
   const parsed = backupSchema.safeParse(data)
   if (!parsed.success) throw new Error("This backup is invalid or uses an unsupported version.")
   const backup = parsed.data
-  if (backup.source === "demo") throw new Error("Sample ledgers cannot be restored into a personal ledger.")
   const { expenses, goals } = backup.ledger
   if (new Set(expenses.map(e => e.id)).size !== expenses.length ||
     new Set(goals.map(g => g.id)).size !== goals.length) throw new Error("The backup contains repeated record IDs.")

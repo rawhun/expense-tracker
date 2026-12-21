@@ -13,11 +13,12 @@ import { budgetProgress, goalProgress, report } from "@/lib/reports"
 import { looksLikeAlert } from "@/lib/payments"
 
 export default function Dashboard() {
-  const { today, data, open, mode } = useLedger()
+  const { today, data, open } = useLedger()
   const [pastMonth, setPastMonth] = useState<Date | null>(null)
   const [text, setText] = useState("")
   const anchor = pastMonth ?? today
   const { currency } = data.settings
+  const hasExpenses = data.expenses.length > 0
   const month = report(data.expenses, "month", anchor, today)
   const currentDay = report(month.rows, "day", today, today)
   const budget = data.budget && budgetProgress(data.budget, data.expenses, anchor, today)
@@ -74,49 +75,51 @@ export default function Dashboard() {
           </div>
         </section>
         <GoalRings/>
-        <section className="panel focus-panel" aria-label="Next steps">
-          <div className="focus-lead">
-            <span className="focus-icon"><Gauge size={21} aria-hidden="true"/></span>
-            <div><h2>{month.current ? "Stay on track" : "Month in review"}</h2>
-              <p className="small">{budget ? budget.balance < 0
-                ? money(-budget.balance, currency) + " over your " + (data.budget?.category || "monthly") + " limit."
-                : budget.perDay !== null ? money(budget.perDay, currency) + " per day remaining in your budget."
-                  : money(budget.balance, currency) + " below the current budget."
-                : "Set a monthly limit to track how much you can spend."}</p>
+        {hasExpenses && <>
+          <section className="panel focus-panel" aria-label="Next steps">
+            <div className="focus-lead">
+              <span className="focus-icon"><Gauge size={21} aria-hidden="true"/></span>
+              <div><h2>{month.current ? "Stay on track" : "Month in review"}</h2>
+                <p className="small">{budget ? budget.balance < 0
+                  ? money(-budget.balance, currency) + " over your " + (data.budget?.category || "monthly") + " limit."
+                  : budget.perDay !== null ? money(budget.perDay, currency) + " per day remaining in your budget."
+                    : money(budget.balance, currency) + " below the current budget."
+                  : "Set a monthly limit to track how much you can spend."}</p>
+              </div>
             </div>
-          </div>
-          <div className="focus-next">
-            {nextGoal ? <><span className="small">Closest target date · {nextGoal.goal.title}</span>
-              <strong>{money(nextGoal.progress.perWeek ?? 0, currency)} <span className="small">per week</span></strong>
-              <Link href="/goals" className="text-link">Review savings <ArrowRight size={15}/></Link></> :
-              <><span className="small">Plan your next milestone</span>
-                <strong>{data.goals.length ? "Keep saving" : "Start a savings goal"}</strong>
-                <Link href="/goals" className="text-link">View goals <ArrowRight size={15}/></Link></>}
-          </div>
-          <div className="focus-actions">
-            <Link href="/payments" className="btn secondary"><ReceiptText size={16}/>Review payment</Link>
-            <Link href="/review" className="text-link">Review spending <ArrowRight size={15}/></Link>
-          </div>
-        </section>
-        <section className="panel chart-panel">
-          <div className="section-head">
-            <h2>Spending trend</h2>
-            <Link href="/review" className="text-link">Review <ArrowRight size={15}/></Link>
-          </div>
-          {month.rows.length || month.previous.length ?
-            <SpendingChart month={month} expenses={data.expenses} currency={currency}/> :
-            <div className="empty">
-              <ReceiptText size={28}/>
-              <strong>{data.expenses.length ? "No expenses this month" : "Record your first purchase"}</strong>
-              <button className="text-link" onClick={() => add()}>Add expense <ArrowRight size={15}/></button>
-            </div>}
-        </section>
+            <div className="focus-next">
+              {nextGoal ? <><span className="small">Closest target date · {nextGoal.goal.title}</span>
+                <strong>{money(nextGoal.progress.perWeek ?? 0, currency)} <span className="small">per week</span></strong>
+                <Link href="/goals" className="text-link">Review savings <ArrowRight size={15}/></Link></> :
+                <><span className="small">Plan your next milestone</span>
+                  <strong>{data.goals.length ? "Keep saving" : "Start a savings goal"}</strong>
+                  <Link href="/goals" className="text-link">View goals <ArrowRight size={15}/></Link></>}
+            </div>
+            <div className="focus-actions">
+              <Link href="/payments" className="btn secondary"><ReceiptText size={16}/>Review payment</Link>
+              <Link href="/review" className="text-link">Review spending <ArrowRight size={15}/></Link>
+            </div>
+          </section>
+          <section className="panel chart-panel">
+            <div className="section-head">
+              <h2>Spending trend</h2>
+              <Link href="/review" className="text-link">Review <ArrowRight size={15}/></Link>
+            </div>
+            {month.rows.length || month.previous.length ?
+              <SpendingChart month={month} expenses={data.expenses} currency={currency}/> :
+              <div className="empty">
+                <ReceiptText size={28}/>
+                <strong>No expenses this month</strong>
+                <button className="text-link" onClick={() => add()}>Add expense <ArrowRight size={15}/></button>
+              </div>}
+          </section>
 
-        <BudgetSummary month={anchor}/>
+          <BudgetSummary month={anchor}/>
+        </>}
         <section className="panel recent-panel">
           <div className="section-head">
-            <h2>Recent expenses</h2>
-            <Link href={expenseHref(month)} className="text-link">View all <ArrowRight size={15}/></Link>
+            <h2>{hasExpenses ? "Recent expenses" : "Record your first purchase"}</h2>
+            {hasExpenses && <Link href={expenseHref(month)} className="text-link">View all <ArrowRight size={15}/></Link>}
           </div>
           <form className="quick-entry" onSubmit={e => {
             e.preventDefault()
@@ -125,16 +128,14 @@ export default function Dashboard() {
             <ReceiptText size={18} aria-hidden="true"/>
             <input value={text} maxLength={2000} onChange={e => setText(e.target.value)}
               autoComplete="off" spellCheck={false}
-              aria-label="Quick expense" placeholder={"Try “Coffee " + money(16000, currency) + "”"} />
+              aria-label="Quick expense" placeholder="Purchase and amount" />
             <button className="icon-btn" aria-label="Review expense" disabled={!text.trim()}><ArrowRight size={17}/></button>
           </form>
           <Link href="/payments" className="text-link payment-entry-link">Review a payment text <ArrowRight size={14}/></Link>
-          {month.rows.length > 0 ? <ExpenseList rows={month.rows.slice(0, 5)}/> :
-            <p className="subtle">Enter a description and amount above to review a purchase.</p>}
+          {month.rows.length > 0 && <ExpenseList rows={month.rows.slice(0, 5)}/>}
         </section>
-        <CategorySummary summary={month} currency={currency}/>
+        {hasExpenses ? <CategorySummary summary={month} currency={currency}/> : <BudgetSummary month={anchor}/>}
       </div>
-      {mode === "demo" && <p className="demo-foot">These are sample purchases. Changes stay in this tab. <Link href="/settings">Manage demo</Link></p>}
     </>
   )
 }

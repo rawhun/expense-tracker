@@ -1,6 +1,6 @@
 # HabitCoach
 
-A Next.js web app for recording expenses, comparing spending, and tracking savings goals. Try it with the sample ledger, switch to browser-only storage, or connect Supabase for accounts. No API key is required to start.
+A Next.js web app for recording expenses, comparing spending, and tracking savings goals. Start with a personal ledger in your browser, or sign in to a separate Supabase account. No API key is required to start.
 
 ## Run locally
 
@@ -11,23 +11,23 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). Start on the demo to explore without creating an account.
+Open [localhost:3000](http://localhost:3000). A new browser starts with no purchases, goals or budget. No account is required.
 
 ## Five things to try
 
 1. **Coach** → type `Spent ₹350`, then `tea, cigarettes and chips`. Enter 30, 220 and 100 in the draft. A split must balance before it can be saved. Or try `Tea 30, metro 80 yesterday via UPI`. The parser reuses the last category for a matching description.
 2. Ask `What changed this month?` or `What are my spending habits over the last 90 days?`. Open a numbered source to inspect the underlying entries. An edit updates the calculation. No chat history is needed.
-3. Ask `What if I spent 20% less on food delivery towards Japan?` in the demo. **Review** also lets you adjust the category, percentage and goal interactively. Neither simulation moves money or changes the ledger.
-4. **Goals** → **New headphones** → **Replay celebration**. To trigger it yourself, make a goal for 100, save 99, then record the final 1. The [design breakdown](DESIGN.md) covers the palette, illustration and reduced-motion behavior.
-5. **Use my own data** opens a separate ledger. **Expenses** can filter records and export the matching rows as CSV. **Settings** manages keys, exports a full JSON backup and restores it to an empty device ledger. Currency is selected before adding financial records and locked afterward; amounts are never silently converted or relabelled.
+3. Once you have recorded spending, ask `What if I spent 10% less this month?`. **Review** also lets you adjust the category, percentage and goal interactively. Neither simulation moves money or changes the ledger.
+4. Choose **Goals → New goal** to set a target. Recording the last contribution opens the celebration. Completed goals offer **Replay celebration**. The [design breakdown](DESIGN.md) covers the palette, illustration and reduced-motion behavior.
+5. **Expenses** can filter records and export the matching rows as CSV. **Settings** manages keys, exports a full JSON backup and restores it to an empty device ledger. Currency is selected before adding financial records and locked afterward; amounts are never silently converted or relabelled.
 
-The demo uses session storage. A personal browser ledger uses local storage, shared by tabs in that browser profile on the same origin. These stores and exported JSON backups are **not encrypted vaults**. Clearing browser data or changing site domains can make the ledger unavailable. Export important entries first. Restore validates the file and requires an empty device ledger. Browser entries are not uploaded when you sign in.
+A personal browser ledger uses local storage, shared by tabs in that browser profile on the same origin. This storage and exported JSON backups are **not encrypted vaults**. Clearing browser data or changing site domains can make the ledger unavailable. Export important entries first. Restore validates the file and requires an empty device ledger. Browser entries are not uploaded when you sign in.
 
 ## Review a payment alert
 
-Open **Expenses → Payment text**, or paste a banking alert into the quick expense form. Try the built-in sample. The device looks for one completed outgoing payment, an explicit currency, an optional merchant, payment method and date. It skips security codes, failed or pending payments, incoming credits and ambiguous amounts. Unsupported message formats can be entered manually.
+Open **Expenses → Payment text**, or paste a banking alert into the quick expense form. The device looks for one completed outgoing payment, an explicit currency, an optional merchant, payment method and date. It skips security codes, failed or pending payments, incoming credits and ambiguous amounts. Unsupported message formats can be entered manually.
 
-Check **Where did you pay?**, the category, amount, date and destination ledger before saving. The alert itself is never submitted to the ledger or to a model. A matching saved payment requires confirmation, and an existing draft ID cannot be inserted again. The parser is conservative, not proof that a transaction exists. Only enter real expenses in your own ledger; use the demo for fictional examples.
+Check **Where did you pay?**, the category, amount, date and destination ledger before saving. The alert itself is never submitted to the ledger or to a model. A matching saved payment requires confirmation, and an existing draft ID cannot be inserted again. The parser is conservative, not proof that a transaction exists. Discard the draft if you do not want to save it.
 
 Native companions can open the first-party **/payments** page with a versioned fragment containing only a draft UUID, positive amount in integer minor units, explicit currency, and optional safe merchant, method and ISO date. The browser validates and removes the fragment before displaying the review. Nothing is saved automatically. The native apps are separate source projects; iPhone uses user-configured Shortcuts or manual sharing, while Android can offer an opt-in notification listener for selected payment apps.
 
@@ -53,7 +53,7 @@ The endpoint must allow browser access (CORS) from your HabitCoach origin, accep
 
 For a new empty Supabase project, run [fresh-install.sql](supabase/fresh-install.sql) once. It provisions only the three tables used by the app, indexes and ownership policies. The migrations folder is historical. Do not mix the two installation paths or reapply them to the live database. Enable email/password auth, set your site URL and allow the callback `https://your-host/api/auth/callback` (or localhost in development).
 
-Copy [.env.example](.env.example) to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or `NEXT_PUBLIC_SUPABASE_ANON_KEY` for legacy projects) and `NEXT_PUBLIC_SITE_URL` to your site’s origin. Use a publishable/anon key only. Restart or rebuild after changes. On Vercel, set these in project settings before rebuilding. With the first two variables absent, the app runs in demo and browser-only modes.
+Copy [.env.example](.env.example) to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or `NEXT_PUBLIC_SUPABASE_ANON_KEY` for legacy projects) and `NEXT_PUBLIC_SITE_URL` to your site’s origin. Use a publishable/anon key only. Restart or rebuild after changes. On Vercel, set these in project settings before rebuilding. With the first two variables absent, the app uses browser-only storage.
 
 Keep email confirmation enabled. Supabase's [default email sender](https://supabase.com/docs/guides/auth/auth-smtp) is intended for limited testing with addresses on the project team. Configure custom SMTP or a Send Email hook before offering signup and password recovery to the public. The [production checklist](PRODUCTION.md) contains setup and release steps. No provider credentials belong in the repository.
 

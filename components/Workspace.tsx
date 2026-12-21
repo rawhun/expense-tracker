@@ -6,16 +6,15 @@ import { looksLikeAlert, parsePayment } from "@/lib/payments"
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { canSignIn } from "@/lib/supabase/config"
-import { type Change, type Expense, type Goal, type Mode } from "@/lib/ledger"
+import { type Change, type Expense, type Goal } from "@/lib/ledger"
 import { type Backup } from "@/lib/backup"
-import { clearBrowser, loadWorkspace, modeKey, readBrowser, restoreBrowser, storageKey, storeChange, WorkspaceLoadError, type Workspace } from "@/lib/storage"
+import { clearBrowser, loadWorkspace, readBrowser, restoreBrowser, storageKey, storeChange, WorkspaceLoadError, type Workspace } from "@/lib/storage"
 import { LoaderCircle, RefreshCw, WifiOff } from "lucide-react"
 import { Navigation } from "./layout/Navigation"
 import { ExpenseEditor } from "./ExpenseEditor"
 import { BudgetEditor } from "./BudgetEditor"
 import { CoachKeyProvider } from "./CoachKey"
 
-type BrowserMode = Exclude<Mode, "account">
 type Editor = { type: "expense"; text?: string; expense?: Expense; day?: string; onSaved?: () => void } |
   { type: "budget"; category?: string } | null
 
@@ -23,7 +22,6 @@ type Context = Workspace & {
   today: Date
   busy: boolean
   change: (input: Change, expected?: Expense | Goal) => Promise<void>
-  switchMode: (mode: BrowserMode, stay?: boolean) => void
   refresh: () => Promise<void>
   reviewText: (text: string) => void
   incoming: ReturnType<typeof parsePayment> | null
@@ -123,9 +121,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     function sync(e: StorageEvent) {
-      if ((e.key === storageKey("local") || e.key === null) && current.current?.mode === "local" && !writing.current) {
+      if ((e.key === storageKey || e.key === null) && current.current?.mode === "local" && !writing.current) {
         try {
-          commit({ mode: "local", data: readBrowser("local", new Date()) })
+          commit({ mode: "local", data: readBrowser() })
         } catch {
           setFailure("The ledger in this browser changed. Reload before continuing.")
         }
@@ -146,23 +144,6 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     }
   }, [commit])
 
-  function switchMode(mode: BrowserMode, stay = false) {
-    if (writing.current || loading.current || workspace?.mode === "account") return
-    try {
-      const data = readBrowser(mode, new Date())
-      localStorage.setItem(modeKey, mode)
-      sessionStorage.removeItem("habitcoach.signedIn")
-      commit({ data, mode })
-      setSyncIssue("")
-      accountBlocked.current = false
-      setFailure("")
-      open(null)
-      if (!stay) router.push("/")
-    } catch {
-      setFailure("Could not read browser storage. No saved records were replaced.")
-    }
-  }
-
   if (failure) return (
     <main className="status-page">
       <h1>Couldn’t open HabitCoach</h1>
@@ -170,7 +151,6 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       <div className="actions">
         <button className="btn secondary" onClick={load}>Retry</button>
         {canSignIn && <Link href="/login" className="btn">Sign in</Link>}
-        {canSignIn && !workspace && <button className="text-link" onClick={() => switchMode("demo")}>View sample data</button>}
       </div>
     </main>
   )
@@ -212,8 +192,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     try {
       writing.current = true
       setBusy(true)
-      commit({ ...workspace, data: await clearBrowser(workspace.mode, new Date()) })
-      toast.success(workspace.mode === "demo" ? "Sample data reset" : "Browser records cleared")
+      commit({ ...workspace, data: await clearBrowser() })
+      toast.success("Browser records cleared")
     } catch {
       throw new Error("Could not update browser storage.")
     } finally {
@@ -227,7 +207,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     writing.current = true
     setBusy(true)
     try {
-      commit({ ...workspace, data: await restoreBrowser(backup, new Date()) })
+      commit({ ...workspace, data: await restoreBrowser(backup) })
       toast.success("Backup restored on this device")
     } finally {
       writing.current = false
@@ -236,7 +216,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <LedgerContext.Provider value={{ ...workspace, today, busy: busy || syncing, syncing, syncIssue, change, open, switchMode, clear, restore, reviewText, incoming, setIncoming, refresh: load }}>
+    <LedgerContext.Provider value={{ ...workspace, today, busy: busy || syncing, syncing, syncIssue, change, open, clear, restore, reviewText, incoming, setIncoming, refresh: load }}>
       <a className="skip" href="#main">Skip to content</a>
       <Navigation />
       <CoachKeyProvider key={workspace.userId || workspace.mode}>

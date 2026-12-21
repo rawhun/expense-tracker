@@ -20,7 +20,7 @@ async function session() {
   const { data: { user }, error } = await db.auth.getUser()
   if (error) {
     // Transport errors and rate limits must not masquerade as a sign-out.
-    // A client could otherwise present a demo ledger after a server outage.
+    // A client could otherwise show the device ledger after a server outage.
     if (isAuthRetryableFetchError(error) || isAuthRefreshDiscardedError(error) ||
       error.status === 429 || (error.status ?? 0) >= 500) throw error
     if (isAuthSessionMissingError(error) || [400, 401, 403].includes(error.status ?? 0)) return null

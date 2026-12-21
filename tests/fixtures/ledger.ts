@@ -1,8 +1,8 @@
-import { dayKey, shiftDay, shiftMonth } from "./calendar"
-import { byDate, type Expense, type Ledger } from "./ledger"
+import { dayKey, shiftDay, shiftMonth } from "../../lib/calendar"
+import { byDate, type Expense, type Ledger } from "../../lib/ledger"
 
-// Generated only when the visitor selects the sample ledger, never in Supabase.
-export function demoLedger(now: Date): Ledger {
+// Test data for calculations and UI flows that require a populated ledger.
+export function generatedLedger(now: Date): Ledger {
   const orders = [
     ["Blue Tokai", "Food & Drinks", 245, "UPI", "Cold brew"],
     ["Uber", "Transport", 318, "Credit card", ""],

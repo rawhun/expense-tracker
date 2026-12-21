@@ -123,7 +123,7 @@
   .icon-btn { width: 34px; height: 34px; border-radius: 8px; color: var(--soft); }
   .icon-btn:hover:enabled { color: var(--ink); background: var(--muted); }
   .text-link { font-weight: 610; color: var(--primary); font-size: 13px; gap: 4px; }
-  .text-link:hover, .demo-foot a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .text-link:hover { text-decoration: underline; text-underline-offset: 3px; }
   .destructive { color: var(--danger); }
   .panel { border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); padding: 24px 26px; min-width: 0; }
   .subtle, .small { color: var(--soft); font-size: 14px; overflow-wrap: anywhere; }
@@ -134,8 +134,6 @@
   .empty { min-height: 220px; }
   .empty > svg { color: var(--primary); }
   .status-page { min-height: 80svh; padding-inline: 20px; }
-  .demo-foot { color: var(--soft); font-size: 13px; text-align: center; margin-top: 24px; }
-  .demo-foot a { color: var(--primary); font-weight: 600; }
   .sync-pill { display: inline-flex; gap: 6px; align-items: center; color: var(--soft); font-size: 12px; white-space: nowrap; }
   .sync-pill svg { color: var(--primary); }
   .sync-banner { display: flex; align-items: center; gap: 12px; border: 1px solid var(--edge); background: var(--card); color: var(--ink); border-radius: 12px; padding: 13px 16px; margin-bottom: 22px; font-size: 13px; flex-wrap: wrap; }

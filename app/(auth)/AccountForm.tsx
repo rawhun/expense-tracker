@@ -31,7 +31,7 @@ export function AccountForm({ register = false, message }: { register?: boolean;
         <input name="password" type="password" autoComplete={register ? "new-password" : "current-password"}
           minLength={register ? 12 : undefined} maxLength={256} required/>
       </label>
-      {register ? <p className="small">Choose a unique password of at least 12 characters. Local and sample records stay separate.</p>
+      {register ? <p className="small">Choose a unique password of at least 12 characters. Device records stay in this browser.</p>
         : <Link className="text-link" href="/forgot-password">Forgot your password?</Link>}
       <Submit register={register}/>
     </form>

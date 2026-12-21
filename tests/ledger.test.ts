@@ -5,7 +5,7 @@ import { applyChange, cents, changeSchema, decimal, emptyLedger, ledgerSchema, m
 import { editDraft, quickDraft } from "../lib/quick-entry"
 import { dayKey, expenseInstant, localDay } from "../lib/calendar"
 import { readExpense, writeExpense, readGoal, writeGoal, expenseCSV, allPages } from "../lib/transactions"
-import { demoLedger } from "../lib/demo"
+import { generatedLedger } from "./fixtures/ledger"
 import { storeChange } from "../lib/storage"
 
 const today = new Date(2026, 0, 1, 0, 12)
@@ -137,10 +137,10 @@ test("queries include results after the first page and propagate partial failure
   }), /network/)
 })
 
-test("samples are structurally valid and never part of a new ledger", () => {
-  const demo = ledgerSchema.parse(demoLedger(localDay("2026-03-01")))
-  assert.ok(demo.expenses.length > 0)
-  assert.equal(emptyLedger().expenses.length, 0)
+test("a new ledger has no purchases, goals or budget", () => {
+  const fixture = ledgerSchema.parse(generatedLedger(localDay("2026-03-01")))
+  assert.ok(fixture.expenses.length > 0)
+  assert.deepEqual(emptyLedger(), { expenses: [], goals: [], budget: null, settings: { name: "", currency: "INR" } })
 })
 
 test("a failed account save is never silently retried or applied locally", async t => {

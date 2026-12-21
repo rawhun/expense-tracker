@@ -70,7 +70,7 @@ export function GoalRings() {
   return <section className="panel goal-preview">
     <div className="section-head">
       <h2>Savings goals</h2>
-      <Link className="text-link" href="/goals">View all <ArrowRight size={15}/></Link>
+      {items.length > 0 && <Link className="text-link" href="/goals">View all <ArrowRight size={15}/></Link>}
     </div>
     {items.length ? <Link className="goal-link" href="/goals" aria-label="See savings goal progress">
       <Rings items={items}/>
@@ -80,9 +80,16 @@ export function GoalRings() {
           <span className="ring-figures"><strong>{item.percent}%</strong>{money(item.saved, currency)}</span>
         </li>)}
       </ul>
-    </Link> : <div className="empty">
-      <p className="subtle">Choose a savings target and track your progress here.</p>
-      <Link className="btn secondary" href="/goals?new=1"><Plus size={16}/>New goal</Link>
+    </Link> : <div className="goal-link">
+      <div className="empty-rings" aria-hidden="true">
+        <svg viewBox="0 0 200 200" fill="none" strokeWidth="15">
+          {ringPalette.map(({ color }, index) => <circle key={color} cx="100" cy="100" r={88 - index * 20} stroke={color}/>)}
+        </svg>
+      </div>
+      <div className="budget-empty">
+        <p className="subtle">Set a savings target to start tracking your progress.</p>
+        <Link className="btn secondary" href="/goals?new=1"><Plus size={16}/>New goal</Link>
+      </div>
     </div>}
   </section>
 }

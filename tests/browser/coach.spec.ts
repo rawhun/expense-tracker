@@ -1,13 +1,23 @@
 import { expect, test, type Page } from "@playwright/test"
 import { AxeBuilder } from "@axe-core/playwright"
+import { dayKey, localDay } from "../../lib/calendar"
+import { generatedLedger } from "../fixtures/ledger"
 
 const token = "sk-" + "fake_".repeat(6)
 const groq = "gsk_" + "fake".repeat(10)
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true })
 const coach = (page: Page) => page.getByRole("navigation").getByRole("link", { name: "Coach" }).click()
 
-async function setup(page: Page) {
+async function setup(page: Page, withHistory = false) {
   await page.clock.setFixedTime(new Date("2026-12-15T11:00:00+05:30"))
+  if (withHistory) {
+    const ledger = generatedLedger(localDay("2026-12-15"))
+    // Match the browser's calendar even when the Playwright runner is in another time zone.
+    for (const row of ledger.expenses) row.date = dayKey(new Date(row.date)) + "T09:00:00+05:30"
+    await page.addInitScript(data => {
+      if (!localStorage.getItem("habitcoach.local.v1")) localStorage.setItem("habitcoach.local.v1", JSON.stringify(data))
+    }, ledger)
+  }
   await page.goto("/coach")
   await expect(page.getByRole("heading", { name: "Coach", exact: true })).toBeVisible()
 }
@@ -36,7 +46,7 @@ async function key(page: Page, provider = "OpenAI") {
 test("local questions, transaction evidence, privacy and unsupported requests", async ({ page }) => {
   let calls = 0
   await page.route("**/api/coach", route => { calls++; return route.abort() })
-  await setup(page)
+  await setup(page, true)
   await button(page, "What changed this month?").click()
   await expect(page.locator(".exact-answer")).toContainText("₹10,814")
   const sources = page.locator(".source-toggle")
@@ -62,7 +72,7 @@ test("local questions, transaction evidence, privacy and unsupported requests", 
   await expect(page.locator(".consent")).toHaveCount(0)
   await button(page, "Clear question").click()
   await expect(page.getByText("Questions to try")).toBeVisible()
-  await button(page, "What if I spent 20% less on food delivery towards Japan?").click()
+  await ask(page, "What if I spent 20% less on food delivery towards Japan?")
   await expect(page.locator(".exact-answer")).toContainText("₹47,236.80")
   await expect(sources).toHaveCount(2)
   expect(calls).toBe(0)
@@ -89,7 +99,7 @@ test("BYOK requires explicit opt-in, previews just the evidence and opens valid 
       method: "hybrid", citations: ["S1", "S2"],
     } })
   })
-  await setup(page)
+  await setup(page, true)
   await key(page)
   await button(page, "What changed this month?").click()
   await page.getByText("Preview what goes to OpenAI").click()
@@ -105,14 +115,16 @@ test("BYOK requires explicit opt-in, previews just the evidence and opens valid 
   expect(calls).toBe(1)
 })
 
-test("Groq stays optional, a failed request preserves the result, and switching ledgers forgets the key", async ({ page }) => {
+test("a failed Groq request preserves the result and forgetting the key keeps later questions local", async ({ page }) => {
+  let calls = 0
   await page.route("**/api/coach", async route => {
+    calls++
     const req = route.request()
     expect(req.headers().authorization).toBe("Bearer " + groq)
     expect(req.postDataJSON()).toMatchObject({ provider: "groq", semantic: false })
     await route.fulfill({ status: 429, json: { error: "Check the quota or try later." } })
   })
-  await setup(page)
+  await setup(page, true)
   await key(page, "Groq")
   await ask(page, "What is my daily average?")
   await button(page, "Explain with Groq").click()
@@ -122,13 +134,11 @@ test("Groq stays optional, a failed request preserves the result, and switching 
   await button(page, "Forget key").click()
   await expect(page.locator('input[type="password"]')).toHaveValue("")
   await coach(page)
-  await key(page)
-  await button(page, "Use my own data").click()
-  await expect(page.getByText("On this device", { exact: true })).toBeVisible()
-  await coach(page)
   await expect(page.getByRole("link", { name: "Add API key" })).toBeVisible()
   await ask(page, "What did I spend?")
-  await expect(page.locator(".exact-answer")).toContainText("No expenses")
+  await expect(page.locator(".exact-answer")).toContainText("₹10,814")
+  await expect(page.locator(".consent")).toHaveCount(0)
+  expect(calls).toBe(1)
 })
 
 test("custom provider uses the chosen model and origin, with real evidence only after consent", async ({ page }) => {
@@ -170,7 +180,7 @@ test("custom provider uses the chosen model and origin, with real evidence only 
     await route.fulfill({ headers: cors, json: { choices: [{ message: { content } }] } })
   })
 
-  await setup(page)
+  await setup(page, true)
   await page.getByRole("link", { name: "Add API key" }).click()
   await page.getByRole("combobox", { name: "Provider", exact: true }).selectOption("custom")
   await page.getByLabel("API URL", { exact: true }).fill("https://mock-provider.example/v1")
@@ -213,9 +223,7 @@ test("real Coach route accepts the current origin and rejects other sites withou
 
 test("amount-first expense drafts ask for context and save only after approval", async ({ page }) => {
   await setup(page)
-  await button(page, "Use my own data").click()
-  await expect(page.getByText("On this device", { exact: true })).toBeVisible()
-  await coach(page)
+  await expect(page.getByRole("link", { name: "On this device" })).toBeVisible()
   await ask(page, "Spent ₹350")
   await expect(page.getByRole("heading", { name: "What was it for?" })).toBeVisible()
   await page.getByLabel("Ask a question").fill("tea, cigarettes and chips")

@@ -1,21 +1,18 @@
 import { expect, test, type Page } from "@playwright/test"
 import { AxeBuilder } from "@axe-core/playwright"
 import { readFile } from "node:fs/promises"
+import { emptyLedger } from "../../lib/ledger"
+import { generatedLedger } from "../fixtures/ledger"
 
 const dialog = (page: Page) => page.getByRole("dialog")
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true })
 const go = (page: Page, name: string) => page.getByRole("navigation").getByRole("link", { name, exact: true }).click()
 
-async function setup(page: Page) {
+async function personal(page: Page) {
   await page.clock.setFixedTime(new Date("2026-12-15T11:00:00+05:30"))
   await page.goto("/")
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible()
-}
-
-async function personal(page: Page) {
-  await setup(page)
-  await button(page, "Use my own data").click()
-  await expect(page.getByText("On this device", { exact: true })).toBeVisible()
+  await expect(page.getByRole("link", { name: "On this device" })).toBeVisible()
 }
 
 async function quick(page: Page, text: string) {
@@ -24,7 +21,41 @@ async function quick(page: Page, text: string) {
   await expect(dialog(page)).toBeVisible()
 }
 
-test("split is exact, survives reload, can be edited and deleted, and leaves samples intact", async ({ page }) => {
+test("first visit starts with an empty personal ledger and no sample controls", async ({ page }) => {
+  await personal(page)
+  await expect(page.locator(".total-value")).toHaveText("₹0")
+  await expect(page.locator(".expense-row")).toHaveCount(0)
+  await expect(page.locator("body")).not.toContainText(/demo|sample purchases|Use my own data/i)
+  const storage = await page.evaluate(() => ({
+    local: JSON.parse(localStorage.getItem("habitcoach.local.v1")!),
+    temporary: sessionStorage.getItem("habitcoach.demo.v1"),
+  }))
+  expect(storage.local).toEqual(emptyLedger())
+  expect(storage.temporary).toBeNull()
+  await page.getByRole("link", { name: "Account and settings" }).click()
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible()
+  await expect(page.locator("body")).not.toContainText(/demo|sample purchases|Use my own data/i)
+  await expect(button(page, "Restore backup")).toBeVisible()
+})
+
+test("an old demo preference never replaces or merges with existing personal records", async ({ page }) => {
+  await personal(page)
+  await quick(page, "Bus 45")
+  await button(page, "Save expense").click()
+  await expect(page.locator(".total-value")).toHaveText("₹45")
+  const original = await page.evaluate(temporary => {
+    localStorage.setItem("habitcoach.view.v1", "demo")
+    sessionStorage.setItem("habitcoach.demo.v1", JSON.stringify(temporary))
+    return localStorage.getItem("habitcoach.local.v1")
+  }, generatedLedger(new Date("2026-12-15T12:00:00")))
+  await page.reload()
+  await expect(page.locator(".total-value")).toHaveText("₹45")
+  await expect(page.locator(".expense-row")).toHaveCount(1)
+  await expect(page.locator("body")).not.toContainText(/Japan trip|Blue Tokai|Demo/)
+  expect(await page.evaluate(() => localStorage.getItem("habitcoach.local.v1"))).toBe(original)
+})
+
+test("split is exact, survives reload, and can be edited and deleted", async ({ page }) => {
   await personal(page)
   await quick(page, "Spent ₹350 on tea, cigarettes and chips")
   await expect(dialog(page).getByLabel("Receipt total (INR)")).toHaveValue("350.00")
@@ -55,10 +86,7 @@ test("split is exact, survives reload, can be edited and deleted, and leaves sam
   await button(page, "Delete").click()
   await dialog(page).getByRole("button", { name: "Delete", exact: true }).click()
   await expect(page.locator(".total-value")).toHaveText("₹320")
-  await page.goto("/settings")
-  await button(page, "View demo").click()
-  await expect(page.getByText("Blue Tokai", { exact: true })).toBeVisible()
-  await button(page, "Use my own data").click()
+  await page.reload()
   await expect(page.locator(".total-value")).toHaveText("₹320")
 })
 
@@ -135,7 +163,10 @@ test("budget and editable savings goals reflect the actual balances", async ({ p
 })
 
 test("a review recalculates but never saves a simulation", async ({ page }) => {
-  await setup(page)
+  await personal(page)
+  await quick(page, "Groceries 1200")
+  await button(page, "Save expense").click()
+  await expect(page.locator(".total-value")).toHaveText("₹1,200")
   const total = await page.locator(".total-value").textContent()
   await go(page, "Review")
   await button(page, "Month").click()
@@ -184,19 +215,27 @@ test("device backup restore is confirmed, currency is protected and invalid back
   await expect(page.getByText("Restore test", { exact: true })).toBeVisible()
 })
 
-test("demo, both themes and editor pass automatic accessibility checks", async ({ page }) => {
+test("empty and populated ledgers, both themes and editor pass automatic accessibility checks", async ({ page }) => {
   const errors: string[] = []
   page.on("pageerror", err => errors.push(err.message))
-  await setup(page)
+  await personal(page)
   const check = async () => {
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()
-    expect(results.violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([])
+    expect(results.violations.map(v => [v.id, v.nodes.map(n => [n.target, n.failureSummary])])).toEqual([])
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   }
   await check()
-  await button(page, "Add expense").click()
+  await button(page, "Add expense").first().click()
   await check()
   await page.keyboard.press("Escape")
+  await quick(page, "Bus 50")
+  await button(page, "Save expense").click()
+  await expect(page.locator(".total-value")).toHaveText("₹50")
+  // Include the confirmation at full opacity rather than halfway through its entrance.
+  const confirmation = page.locator("[data-sonner-toast]").filter({ hasText: "₹50 recorded" })
+  await expect(confirmation).toHaveCSS("opacity", "1")
+  await expect(confirmation).toBeInViewport()
+  await check()
   await page.goto("/settings")
   await page.getByLabel("Appearance").selectOption("light")
   await go(page, "Overview")

@@ -126,7 +126,7 @@ function Result({ evidence, question }: { evidence: Evidence; question: string }
 }
 
 export default function CoachPage() {
-  const { data, today, mode, open, reviewText } = useLedger()
+  const { data, today, open, reviewText } = useLedger()
   const { active } = useCoachKey()
   const [draft, setDraft] = useState("")
   const [question, setQuestion] = useState("")
@@ -137,7 +137,7 @@ export default function CoachPage() {
     "What did I spend on food this week?",
     "Which purchases repeat most often?",
     "What are my spending habits over the last 90 days?",
-    mode === "demo" ? "What if I spent 20% less on food delivery towards Japan?" : "What if I spent 10% less this month?",
+    "What if I spent 10% less this month?",
     "How much of my budget is left?",
     "How close am I to my goals?",
   ]
@@ -215,7 +215,7 @@ export default function CoachPage() {
       <aside className="coach-info panel">
         <div className="coach-art" aria-hidden="true"/>
         <div className="coach-info-copy">
-          <h2>{mode === "demo" ? "Demo ledger" : "Your ledger"}</h2>
+          <h2>Your ledger</h2>
           <p className="subtle">{data.expenses.length} expenses · {data.goals.length} goals</p>
           <p>Search by merchant, category, payment method or time period. By default, questions use this month.</p>
           <p className="small"><ShieldCheck size={17}/> Read-only access. Personal notes and account IDs stay out of provider requests.</p>

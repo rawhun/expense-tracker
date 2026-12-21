@@ -72,7 +72,7 @@ export type Expense = z.infer<typeof expenseSchema>
 export type Goal = z.infer<typeof goalSchema>
 export type Budget = z.infer<typeof budgetSchema>
 export type Ledger = z.infer<typeof ledgerSchema>
-export type Mode = "demo" | "local" | "account"
+export type Mode = "local" | "account"
 
 export function hasFinancialRecords(data: Pick<Ledger, "expenses" | "goals" | "budget">) {
   return data.expenses.length > 0 || data.goals.length > 0 || data.budget !== null

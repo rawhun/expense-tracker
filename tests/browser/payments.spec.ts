@@ -22,8 +22,7 @@ test("dashboard alert with missing merchant is reviewed locally, not saved or se
   })
   await page.clock.setFixedTime(new Date("2026-12-15T11:00:00+05:30"))
   await page.goto("/")
-  await button(page, "Use my own data").click()
-  await expect(page.getByText("On this device", { exact: true })).toBeVisible()
+  await expect(page.getByRole("link", { name: "On this device" })).toBeVisible()
   await page.getByLabel("Quick expense").fill(raw)
   await button(page, "Review expense").click()
   await expect(page).toHaveURL(/\/payments$/)
@@ -66,9 +65,8 @@ test("native fragment is scrubbed; identical IDs cannot be recorded twice", asyn
   await page.goto("/payments" + fragment)
   await expect(page).toHaveURL(/\/payments$/)
   await expect(page.getByRole("heading", { name: "Review payment" })).toBeVisible()
-  await expect(page.getByLabel("Where did you pay?")).toHaveValue("Metro Ticket")
-  await expect(button(page, "Save to demo")).toBeVisible()
-  await button(page, "Use this device").click()
+  await expect(page.getByRole("link", { name: "On this device" })).toBeVisible()
+  await expect(button(page, "Save expense")).toBeEnabled()
   await expect(page.getByLabel("Where did you pay?")).toHaveValue("Metro Ticket")
   await expect(page.getByLabel("Amount (INR)")).toHaveValue("329.25")
   await expect(page.getByLabel("Date", { exact: true })).toHaveValue("2026-12-14")
@@ -95,6 +93,8 @@ test("native fragment is scrubbed; identical IDs cannot be recorded twice", asyn
 
 test("security, incoming and failed payment messages cannot open a saveable draft", async ({ page }) => {
   await page.goto("/payments")
+  await expect(page.getByLabel("Paste one payment alert")).toHaveValue("")
+  await expect(button(page, "Try a sample")).toHaveCount(0)
   for (const [raw, error] of [
     ["OTP 943876: authorize payment of ₹30", "Security message skipped"],
     ["Debited ₹50 but payment failed", "Only completed outgoing"],
@@ -105,7 +105,7 @@ test("security, incoming and failed payment messages cannot open a saveable draf
     await expect(page.getByRole("main").getByRole("alert")).toContainText(error)
     await expect(page.getByLabel("Paste one payment alert")).toHaveValue("")
     await expect(page.getByLabel("Where did you pay?")).toHaveCount(0)
-    await expect(button(page, "Save to demo")).toHaveCount(0)
+    await expect(button(page, "Save expense")).toHaveCount(0)
   }
   await page.goto("/coach")
   await page.getByLabel("Ask a question").fill("INR 640 debited from your card Ref 2381482")
@@ -113,5 +113,5 @@ test("security, incoming and failed payment messages cannot open a saveable draf
   await expect(page).toHaveURL(/\/payments$/)
   await expect(page.getByLabel("Where did you pay?")).toHaveValue("")
   await expect(page.getByLabel("Amount (INR)")).toHaveValue("640.00")
-  await expect(button(page, "Save to demo")).toBeDisabled()
+  await expect(button(page, "Save expense")).toBeDisabled()
 })

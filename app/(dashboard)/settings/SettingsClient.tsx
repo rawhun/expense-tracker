@@ -16,7 +16,7 @@ import { dayKey, displayDate } from "@/lib/calendar"
 import { canSignIn } from "@/lib/supabase/config"
 
 export default function SettingsClient() {
-  const { data, mode, busy, email, switchMode, change, clear, restore, today, refresh, syncing, syncIssue } = useLedger()
+  const { data, mode, busy, email, change, clear, restore, today, refresh, syncing, syncIssue } = useLedger()
   const { theme, setTheme } = useTheme()
   const { disconnect } = useCoachKey()
   const [name, setName] = useState(data.settings.name)
@@ -28,7 +28,6 @@ export default function SettingsClient() {
   const { error, run } = useSubmit()
   const currencyLocked = hasFinancialRecords(data)
   const changed = (!currencyLocked && currency !== data.settings.currency) || name.trim() !== data.settings.name
-  const isDemo = mode === "demo"
   function backup() {
     try {
       const content = JSON.stringify(createBackup(data, mode), null, 2)
@@ -87,16 +86,11 @@ export default function SettingsClient() {
         </form>
       </section>
         <section className="panel">
-          <h2>{isDemo ? "Demo" : mode === "account" ? "Your account" : "On this device"}</h2>
-          <p className="subtle">{isDemo ? "Sample purchases and any edits stay in this tab. Your own ledger is separate." :
-            mode === "local" ? "Saved in this browser only. Other people using this browser profile can see your entries. Clearing site data removes them." :
+          <h2>{mode === "account" ? "Your account" : "On this device"}</h2>
+          <p className="subtle">{mode === "local" ? "Saved in this browser only. Other people using this browser profile can see your entries. Clearing site data removes them." :
             "Signed in as " + email + ". Your ledger syncs with Supabase."}</p>
-          {mode !== "account" ? <div className="actions">
-            <button disabled={busy} className="btn" onClick={() => switchMode(isDemo ? "local" : "demo")}>
-              {isDemo ? "Use my own data" : "View demo"}
-            </button>
-            {canSignIn && <Link href="/login" className="text-link">Sign in</Link>}
-          </div> : <>
+          {mode === "local" && canSignIn && <Link href="/login" className="btn secondary">Sign in</Link>}
+          {mode === "account" && <>
             <p className="small sync-setting"><ShieldCheck size={17}/>{syncing ? "Checking account…" : syncIssue ? "Sync needs attention" : "Account connected"}</p>
             <button type="button" className="btn secondary" disabled={busy} onClick={refresh}>Refresh account</button>
             <div className="actions">
@@ -113,26 +107,26 @@ export default function SettingsClient() {
           <p className="subtle">{data.expenses.length} {data.expenses.length === 1 ? "expense" : "expenses"} · {data.goals.length} {data.goals.length === 1 ? "goal" : "goals"}</p>
           <div className="actions">
             <ExportButton rows={data.expenses}/>
-            {!isDemo && <button type="button" disabled={busy} className="btn secondary" onClick={backup}><Download size={16}/>Full backup</button>}
+            <button type="button" disabled={busy} className="btn secondary" onClick={backup}><Download size={16}/>Full backup</button>
             {mode === "local" && !currencyLocked && <>
               <input ref={fileRef} type="file" accept=".json,application/json" hidden aria-label="Choose backup file"
                 onChange={e => { const file = e.target.files?.[0]; if (file) void readBackup(file); e.target.value = "" }}/>
               <button type="button" className="btn secondary" disabled={busy} onClick={() => fileRef.current?.click()}><FileUp size={16}/>Restore backup</button>
             </>}
             {mode !== "account" && <button className="text-link destructive" disabled={busy} onClick={() => setConfirm(true)}>
-              {isDemo ? "Reset demo" : "Clear local data"}
+              Clear local data
             </button>}
           </div>
-          {!isDemo && <p className="small">Full backups include expenses, goals, budget and preferences. They are unencrypted files, so store them securely. You can restore one into an empty device ledger.</p>}
+          <p className="small">Full backups include expenses, goals, budget and preferences. They are unencrypted files, so store them securely. You can restore one into an empty device ledger.</p>
           <FormError error={backupError}/>
           <Link href="/privacy" className="text-link">Privacy and data handling</Link>
         </section>
       </div>
       <CoachKeySettings/>
     </div>
-    {mode !== "account" && confirm && <Confirm title={isDemo ? "Reset demo?" : "Clear this browser’s ledger?"}
-      action={isDemo ? "Reset demo" : "Clear local data"} close={() => setConfirm(false)} busy={busy}
-      description={isDemo ? "Only changes to this tab’s sample records will be removed." : "All local expenses, goals and the budget will be deleted. This can’t be undone."}
+    {mode === "local" && confirm && <Confirm title="Clear this browser’s ledger?"
+      action="Clear local data" close={() => setConfirm(false)} busy={busy}
+      description="All local expenses, goals, preferences and the budget will be deleted. This can’t be undone."
       confirm={async () => { await clear(); setConfirm(false) }} />}
     {pendingBackup && <Confirm title="Restore backup?" action="Restore" destructive={false} busy={busy} close={() => setPendingBackup(null)}
       description={pendingBackup.ledger.expenses.length + " expenses, " + pendingBackup.ledger.goals.length + " goals and ledger preferences (" +

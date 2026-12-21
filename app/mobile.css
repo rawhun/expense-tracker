@@ -118,9 +118,7 @@
 }
 
 @media (max-width: 425px) {
-  .identity .start-local span { display: none; }
-  .identity .start-local::after { content: "Start tracking"; font-size: 12px; }
-  .identity:has(.nav-login) .start-local { display: none; }
+  .identity .mode { white-space: nowrap; }
   .identity .nav-login { padding-inline: 6px; color: var(--primary); }
   .page-heading:has(.actions) .actions { width: 100%; }
   .page-heading .actions .btn { flex: 1; }
@@ -135,11 +133,13 @@
 
 @media (max-width: 370px) {
   .frame, .page { padding-inline: 12px; }
-  .identity .start-local::after { content: "Start"; }
+  .identity:has(.nav-login) .mode { font-size: 0; }
+  .identity:has(.nav-login) .mode::after { content: "Device"; font-size: 11px; }
   .overview .total-head .total-value { font-size: 28px; }
   .overview .total-panel { min-height: 186px; padding: 16px; }
   .overview .ring-figures { gap: 3px; }
   .overview .goal-link { gap: 11px; }
+  .overview .empty-rings { width: 33%; }
   .overview .overview-today { gap: 10px; }
   .overview .ask-link { font-size: 12px; padding: 8px 9px; }
   .overview .ask-link svg { display: none; }

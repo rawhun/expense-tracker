@@ -8,7 +8,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
     <section className="panel auth-body">
       {canSignIn ? children : <>
         <h1>Local mode</h1>
-        <p>Account sync isn’t configured here. You can keep a ledger in this browser or try the sample data.</p>
+        <p>Account sync isn’t configured here. Your ledger is stored in this browser.</p>
         <Link href="/" className="btn">Open overview</Link>
       </>}
     </section>

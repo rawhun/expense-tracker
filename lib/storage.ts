@@ -2,18 +2,12 @@ import { applyChange, changeSchema, emptyLedger, expenseSchema, goalSchema, hasF
 import { parseBackup, type Backup } from "./backup"
 import { z } from "zod"
 import { requestScope } from "./coach/network"
-import { demoLedger } from "./demo"
 
-const keys = { local: "habitcoach.local.v1", demo: "habitcoach.demo.v1" }
-type BrowserMode = Exclude<Mode, "account">
-export const modeKey = "habitcoach.view.v1"
-export function storageKey(mode: BrowserMode) {
-  return keys[mode]
-}
+// Keep the original personal ledger key. Never import temporary session records.
+export const storageKey = "habitcoach.local.v1"
 
-export function readBrowser(mode: BrowserMode, now: Date) {
-  const source = mode === "demo" ? sessionStorage : localStorage
-  const value = source.getItem(keys[mode])
+export function readBrowser() {
+  const value = localStorage.getItem(storageKey)
   if (value !== null) {
     try {
       return ledgerSchema.parse(JSON.parse(value))
@@ -21,8 +15,8 @@ export function readBrowser(mode: BrowserMode, now: Date) {
       throw new Error("This browser’s saved records could not be read. Your copy has been left intact.")
     }
   }
-  const initial = mode === "demo" ? demoLedger(now) : emptyLedger()
-  source.setItem(keys[mode], JSON.stringify(initial))
+  const initial = emptyLedger()
+  localStorage.setItem(storageKey, JSON.stringify(initial))
   return initial
 }
 
@@ -46,40 +40,38 @@ function checkPreimage(data: Ledger, change: Change, expected?: Expense | Goal) 
   }
 }
 
-export async function saveBrowser(mode: BrowserMode, change: Change, now: Date, expected?: Expense | Goal) {
+async function saveBrowser(change: Change, expected?: Expense | Goal) {
   function write() {
-    const source = mode === "demo" ? sessionStorage : localStorage
-    const current = readBrowser(mode, now)
+    const current = readBrowser()
     checkPreimage(current, change, expected)
     const updated = applyChange(current, changeSchema.parse(change))
-    source.setItem(keys[mode], JSON.stringify(updated))
+    localStorage.setItem(storageKey, JSON.stringify(updated))
     return updated
   }
-  if (mode === "local" && navigator.locks) return navigator.locks.request(keys.local, write)
+  if (navigator.locks) return navigator.locks.request(storageKey, write)
   return write()
 }
 
-export async function clearBrowser(mode: BrowserMode, now: Date) {
+export async function clearBrowser() {
   function clear() {
-    const updated = mode === "demo" ? demoLedger(now) : emptyLedger()
-    const source = mode === "demo" ? sessionStorage : localStorage
-    source.setItem(keys[mode], JSON.stringify(updated))
+    const updated = emptyLedger()
+    localStorage.setItem(storageKey, JSON.stringify(updated))
     return updated
   }
-  return mode === "local" && navigator.locks ? navigator.locks.request(keys.local, clear) : clear()
+  return navigator.locks ? navigator.locks.request(storageKey, clear) : clear()
 }
 
 // Restore is deliberately local-only and empty-ledger-only. In browsers that
 // support Web Locks this shares the same lock as ordinary local mutations.
-export async function restoreBrowser(backup: Backup, now: Date) {
+export async function restoreBrowser(backup: Backup) {
   const data = parseBackup(JSON.stringify(backup)).ledger
   function restore() {
-    const existing = readBrowser("local", now)
+    const existing = readBrowser()
     if (hasFinancialRecords(existing)) throw new Error("Restore requires an empty device ledger. Export the existing records first.")
-    localStorage.setItem(keys.local, JSON.stringify(data))
+    localStorage.setItem(storageKey, JSON.stringify(data))
     return data
   }
-  return navigator.locks ? navigator.locks.request(keys.local, restore) : restore()
+  return navigator.locks ? navigator.locks.request(storageKey, restore) : restore()
 }
 
 export type Workspace = {
@@ -113,14 +105,13 @@ export async function loadWorkspace(synced: boolean, forceAccount: boolean): Pro
       }
     } finally { scope.close() }
   }
-  const mode = localStorage.getItem(modeKey) === "local" ? "local" : "demo"
-  return { data: readBrowser(mode, new Date()), mode }
+  return { data: readBrowser(), mode: "local" }
 }
 
 export async function storeChange(workspace: Workspace, change: Change, expected = preimage(workspace.data, change)): Promise<Ledger> {
   const parsed = changeSchema.safeParse(change)
   if (!parsed.success) throw new Error("Check the descriptions, amounts and dates.")
-  if (workspace.mode !== "account") return saveBrowser(workspace.mode, parsed.data, new Date(), expected)
+  if (workspace.mode === "local") return saveBrowser(parsed.data, expected)
   checkPreimage(workspace.data, parsed.data, expected)
   const updated = applyChange(workspace.data, parsed.data)
   const scope = requestScope([], 25_000)
