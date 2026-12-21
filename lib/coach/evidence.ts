@@ -22,10 +22,15 @@ export type Evidence = {
 export const maxCandidates = 20
 
 export function redact(text: string) {
-  return text.replace(/(?:sk-|gsk_)[A-Za-z0-9_-]{8,}/gi, "[key removed]")
+  return text.normalize("NFKC")
+    .replace(/(?:sk-|gsk_|AIza|xai-|gh[pousr]_)[A-Za-z0-9_-]{8,}/gi, "[key removed]")
+    .replace(/\b(?:Bearer|api\s*key)\s*[:=]?\s+[A-Za-z0-9_./+-]{12,}\b/gi, "[key removed]")
     .replace(/\b[\w.%+-]+@[\w.-]+\.[a-z]{2,}\b/gi, "[email removed]")
-    .replace(/\b(?:\d[ -]?){10,19}\b/g, "[number removed]")
-    .replace(/[\u0000-\u001f]/g, " ").trim()
+    .replace(/[\w.%+-]+@[\w.-]+/g, "[address removed]")
+    .replace(/\b(?:otp|pin|cvv|cvc|passcode|verification code)\s*[:=-]?\s*\d{3,8}\b/gi, "[security code removed]")
+    .replace(/\b(?:account|acct|a\/c|card|utr|txn|ref(?:erence)?)\s*(?:no\.?|number|id|#|ending)?\s*[:=-]?\s*(?:x+|\*+)?\d{4,}\b/gi, "[reference removed]")
+    .replace(/\b(?:\d[ -]?){10,}\b/g, "[number removed]")
+    .replace(/[\p{Cc}\p{Cf}]/gu, " ").trim()
 }
 
 export function providerPassages(evidence: Evidence): Passage[] {
@@ -95,7 +100,7 @@ export function buildEvidence(question: string, data: Ledger, now: Date): Eviden
     return finish(text, "Based on your current monthly limit and logged purchases only.")
   }
 
-  if (!rows.length) {
+  if (!rows.length && !(topic === "changes" && previous.length)) {
     return empty(filter ? "No matching entries for “" + filter + "” in this period. Try another description or date." :
       "No expenses were recorded for this period. Choose another date range.")
   }
@@ -106,7 +111,7 @@ export function buildEvidence(question: string, data: Ledger, now: Date): Eviden
   const amount = prefix + m(total) + " across " + rows.length + (rows.length === 1 ? " purchase" : " purchases") +
     " from " + range + "."
   const priorRange = labelRange(window.before, window.previousEnd)
-  const comparison = previous.length && rows.length
+  const comparison = previous.length
     ? (delta === 0 ? "Unchanged" : m(Math.abs(delta)) + (delta > 0 ? " more" : " less")) +
       " than " + m(previousTotal) + " recorded for " + priorRange + "."
     : "There are no records for " + priorRange + " to compare."

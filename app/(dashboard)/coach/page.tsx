@@ -83,9 +83,10 @@ function Result({ evidence, question }: { evidence: Evidence; question: string }
     {evidence.note && <p className="subtle">{evidence.note}</p>}
     {evidence.sources.length > 0 && <>
       {answer && <div className="explanation" role="status">
-        <strong>{name} · {label}</strong>
+        <strong>Model explanation · {name} · {label}</strong>
         <p>{answer.insight}</p>
         {answer.nextStep && <p>{answer.nextStep}</p>}
+        <p className="model-note small">Source references and numeric tokens are checked. Evaluate the interpretation against your ledger.</p>
         <div className="actions">
           {cited.map(id => <a key={id} href={"#source-" + id} className="source-id cited"
             onClick={() => {
@@ -102,7 +103,7 @@ function Result({ evidence, question }: { evidence: Evidence; question: string }
           <p>Question · {question}</p>
           <ul>{preview.map(f => <li key={f.id}>{f.id} · {f.text}</li>)}</ul>
         </details>
-        <p className="small">{active.provider === "custom" && active.target.auth === "none" ? "Your question" : "Your key, question"} and {preview.length} selected {preview.length === 1 ? "source" : "sources"} {active.provider === "custom" ? "go directly to this endpoint from your browser." : "go through this site’s server."} {active.semantic && preview.length > 1 ? "Includes embedding and generation requests. " : ""}Provider charges may apply.</p>
+        <p className="small">{active.provider === "custom" && active.target.auth === "none" ? "Your question" : "Your key, question"} and {preview.length} selected {preview.length === 1 ? "source" : "sources"} {active.provider === "custom" ? "go directly to this endpoint from your browser." : "go through this site’s server."} {active.semantic && preview.length > 1 ? "Includes embedding and generation requests. " : ""}Provider charges and data-retention terms may apply.</p>
         {waiting ? <button className="btn secondary" onClick={() => {
           request.current?.abort()
           request.current = null

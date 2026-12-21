@@ -42,20 +42,21 @@ export function FormError({ error }: { error: string }) {
     ref={node => { node?.scrollIntoView({ block: "nearest" }) }}>{error}</p> : null
 }
 
-export function Confirm({ title, description, action = "Delete", close, busy, confirm }: {
+export function Confirm({ title, description, action = "Delete", close, busy, confirm, destructive = true }: {
   title: string
   description: string
   action?: string
   close: () => void
   busy: boolean
   confirm: () => Promise<void>
+  destructive?: boolean
 }) {
   const { error, run } = useSubmit()
   return <Modal title={title} description={description} busy={busy} close={close}>
     <FormError error={error} />
     <div className="form-actions">
       <button type="button" className="btn secondary" onClick={close} disabled={busy}>Cancel</button>
-      <button type="button" className="btn danger" disabled={busy} onClick={() => run(confirm)}>{action}</button>
+      <button type="button" className={"btn" + (destructive ? " danger" : "")} disabled={busy} onClick={() => run(confirm)}>{action}</button>
     </div>
   </Modal>
 }

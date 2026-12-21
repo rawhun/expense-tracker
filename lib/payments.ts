@@ -19,6 +19,7 @@ const blocked = /\b(?:credited|received|incoming|refund(?:ed)?|revers(?:ed|al)|f
 const outgoing = /\b(?:paid|spent|debited|sent|transferred|purchased|payment (?:of|successful|made|completed)|purchase (?:of|at)|charged)\b/i
 const balances = /\b(?:avl(?:bl)?|avail(?:able)?|closing|remaining|current|total|ledger|a\/c)?\s*(?:bal(?:ance)?|limit)\b/i
 const codes = /(₹|\b(?:INR|Rs\.?|rupees?)|\$|\bUSD|€|\bEUR|£|\bGBP)\s*:?\s*([0-9]+(?:,[0-9]+)*(?:\.[0-9]+)?)(?![0-9]|[.,][0-9]|[a-z])/gi
+const unsupportedCurrencies = /[¥₩₽₺₫฿₱₪₴₦₿]|\b(?:CAD|AUD|NZD|SGD|HKD|JPY|CNY|CHF|AED|SAR|QAR|BDT|NPR|PKR|LKR|MYR|IDR|THB|RUB|KRW|BRL|MXN|ZAR)\s*(?:[$€£₹]|\d)/i
 const privateWords = /\b(?:bank|account|acct|acc|a\/c|a[\/ ]?c|card|debit|credit|transaction|txn|ref\w*|uti|utr|upi|imps|neft|rtgs|vpa|ifsc|number|mobile|xx\w*|ending|code|help|call|support|balance|bal|rs|inr|usd|eur|gbp|your|you|has|been|payment|successful|today|tomorrow|for|from|by|to|on|at|via|using|with)\b/i
 
 export function looksLikeAlert(text: string) {
@@ -41,25 +42,28 @@ function merchantHint(text: string) {
 }
 
 function dateHint(text: string, unit: Currency) {
-  const iso = text.match(/\b(20\d\d)-(\d\d)-(\d\d)\b/)
-  const indian = unit === "INR" ? text.match(/\b(\d{1,2})[/-](\d{1,2})[/-](20\d\d)\b/) : null
-  const date = iso?.[0] || (indian ? [indian[3], indian[2].padStart(2, "0"), indian[1].padStart(2, "0")].join("-") : undefined)
-  return z.iso.date().safeParse(date).data
+  const dates = new Set([
+    ...[...text.matchAll(/\b20\d\d-\d\d-\d\d\b/g)].map(match => match[0]),
+    ...(unit === "INR" ? [...text.matchAll(/\b(\d{1,2})[/-](\d{1,2})[/-](20\d\d)\b/g)].map(match =>
+      [match[3], match[2].padStart(2, "0"), match[1].padStart(2, "0")].join("-")) : []),
+  ])
+  return dates.size === 1 ? z.iso.date().safeParse([...dates][0]).data : undefined
 }
 
 export function parsePayment(raw: string): Result {
   if (!raw.trim() || raw.length > 2000) return { error: "Paste one short, completed payment alert." }
   const text = raw.normalize("NFKC").replace(/\s+/g, " ").trim()
-  if (/[\p{Cc}\p{Cf}]/u.test(text)) return { error: "This alert contains unsupported text." }
+  if (text.length > 2000 || /[\p{Cc}\p{Cf}]/u.test(text)) return { error: "This alert contains unsupported text." }
   if (secrets.test(text)) return { error: "Security message skipped. Never paste passwords or verification codes." }
   if (blocked.test(text)) return { error: "Only completed outgoing payments can be added. This message was skipped." }
   const balance = balances.exec(text)
   const transaction = balance ? text.slice(0, balance.index) : text
+  if (unsupportedCurrencies.test(transaction)) return { error: "The payment currency is unsupported or ambiguous. Enter the charged amount manually." }
   const matches = [...transaction.matchAll(codes)]
   const amount = matches.length === 1 && cents(matches[0][2])
   const signed = matches.some(match =>
     /[+\-−(]\s*$/.test(transaction.slice(0, match.index)) ||
-    /^\s*[-+−)]/.test(transaction.slice(match.index + match[0].length)))
+    /^\s*(?:[-+−)]|(?:CR|DR)\b|[.,][0-9]|[eE][+\-]?\d)/i.test(transaction.slice(match.index + match[0].length)))
   const balanceAmounts = balance ? [...text.slice(balance.index).matchAll(codes)] : []
   if (!amount || signed || balanceAmounts.length > 1 || !outgoing.test(transaction) || [...text.matchAll(new RegExp(outgoing, "ig"))].length > 1) {
     return { error: "Couldn’t identify one completed payment. Check the text or add it manually." }

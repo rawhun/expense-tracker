@@ -161,6 +161,29 @@ test("bad browser state is reported without replacing existing data", async ({ p
   expect(await page.evaluate(() => localStorage.getItem("habitcoach.local.v1"))).toBe("{broken")
 })
 
+test("device backup restore is confirmed, currency is protected and invalid backups are rejected", async ({ page }) => {
+  await personal(page)
+  await page.goto("/settings")
+  const file = page.getByLabel("Choose backup file", { exact: true })
+  await file.setInputFiles({ name: "broken.json", mimeType: "application/json", buffer: Buffer.from("{}") })
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("invalid")
+  const id = "d5fb5b02-1a00-4f76-9566-12036947efcb"
+  const backup = { format: "habitcoach.ledger", version: 1, source: "local", exportedAt: new Date().toISOString(),
+    ledger: { expenses: [{ id, label: "Restore test", amount: 12000, category: "Other", date: "2026-12-14T12:00:00Z",
+      payment: "UPI", note: "", recurring: false, impulse: false }],
+      goals: [], budget: null, settings: { name: "", currency: "INR" } } }
+  await file.setInputFiles({ name: "ledger.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) })
+  await expect(dialog(page)).toContainText("Restore backup?")
+  await button(page, "Restore").click()
+  await expect(page.getByLabel("Display currency")).toBeDisabled()
+  await expect(button(page, "Restore backup")).toHaveCount(0)
+  const download = page.waitForEvent("download")
+  await button(page, "Full backup").click()
+  expect((await download).suggestedFilename()).toMatch(/habitcoach-backup-.*\.json/)
+  await go(page, "Expenses")
+  await expect(page.getByText("Restore test", { exact: true })).toBeVisible()
+})
+
 test("demo, both themes and editor pass automatic accessibility checks", async ({ page }) => {
   const errors: string[] = []
   page.on("pageerror", err => errors.push(err.message))
@@ -184,6 +207,7 @@ test("demo, both themes and editor pass automatic accessibility checks", async (
 
 test("account data is private and the old destructive route is unavailable", async ({ request }) => {
   expect((await request.get("/api/ledger")).status()).toBe(401)
-  expect((await request.post("/api/ledger", { data: {} })).status()).toBe(400)
+  expect((await request.post("/api/ledger", { data: {} })).status()).toBe(403)
+  expect((await request.post("/api/ledger", { data: {}, headers: { Origin: "http://127.0.0.1:3847" } })).status()).toBe(400)
   expect((await request.post("/api/seed")).status()).toBe(404)
 })

@@ -46,7 +46,7 @@ const ignored = new Set(("spend spends spending spent cost costs purchases purch
   "goals goal savings saving saved target targets progress need needed close reach until away complete completed soon closest nearest almost will need plan should contributing contribute contribution " +
   "weekday weekdays weekend weekends unplanned impulse unexpected subscriptions subscription recurring renewal renewals " +
   "tend tends lately regular normally typical common about show please sum just give only which amount day " +
-  "how break down more less trend trends compare difference comparison").split(" "))
+  "how break down more less trend trends compare difference comparison since until through between").split(" "))
 
 const weekDays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
 const weekdays = weekDays.flatMap(day => [day, day + "s"])
@@ -122,7 +122,7 @@ export function planQuery(input: string, data: Ledger, today: Date): Scope {
       (selectedGoals.length && (exactGoals.length || /\b(save|reach|close|need)\b/.test(q))) ? "goals" :
     /\b(compared?|changes?|changed|trends?|vs|versus|comparison|difference|higher|lower|more|less|increase|decrease)\b/.test(q) ? "changes" :
     /\b(repeat|repeated|frequent|often|most often|frequently|repeats)\b/.test(q) ? "repeats" :
-    /\b(average|per day)\b/.test(q) ? "average" :
+    /\b(average|per (?:day|purchase|transaction|expense))\b/.test(q) ? "average" :
     /\b(habits?|patterns?|cut back|reduce|usually|tend|tends)\b/.test(q) ? "habits" :
     /\b(day|date|when)\b/.test(q) && /\b(most|highest|biggest|largest)\b/.test(q) ? "peak" :
     /\b(category|categories|breakdown|where|most)\b/.test(q) && !/\b(purchase|expense|transaction)\b/.test(q) ? "category" :

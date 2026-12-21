@@ -52,14 +52,19 @@ export function bm25(query: string, docs: Passage[]) {
 
 export function cosine(a: number[], b: number[]) {
   if (!a.length || a.length !== b.length) throw new Error("Mismatched embeddings")
+  if (a.some(v => !Number.isFinite(v)) || b.some(v => !Number.isFinite(v))) throw new Error("Invalid embedding")
+  // Normalize before the dot product. Untrusted vector magnitudes must not
+  // overflow or turn a valid finite similarity into NaN/Infinity.
+  const scaleA = Math.max(...a.map(Math.abs)), scaleB = Math.max(...b.map(Math.abs))
+  if (!scaleA || !scaleB) throw new Error("Invalid embedding")
   let dot = 0, x = 0, y = 0
   for (let i = 0; i < a.length; i++) {
-    dot += a[i] * b[i]
-    x += a[i] ** 2
-    y += b[i] ** 2
+    const u = a[i] / scaleA, v = b[i] / scaleB
+    dot += u * v
+    x += u ** 2
+    y += v ** 2
   }
-  if (!Number.isFinite(dot) || !x || !y) throw new Error("Invalid embedding")
-  return dot / Math.sqrt(x * y)
+  return Math.max(-1, Math.min(1, dot / Math.sqrt(x * y)))
 }
 
 function overlap(a: string[], b: string[]) {
@@ -90,7 +95,7 @@ export function rerank<T extends Passage>(query: string, docs: T[], vectors?: nu
     remaining.forEach((doc, i) => {
       const similar = Math.max(...selected.map(s => overlap(words.get(s.id)!, words.get(doc.id)!)))
       const repetition = selected.some(s => s.kind === doc.kind) ? .012 : 0
-      const score = (fused.get(doc.id) ?? 0) + .02 / (i + 1) - .04 * similar - repetition
+      const score = (fused.get(doc.id) ?? 0) + .02 / (docs.indexOf(doc) + 1) - .04 * similar - repetition
       if (score > best) { best = score; winner = i }
     })
     selected.push(...remaining.splice(winner, 1))

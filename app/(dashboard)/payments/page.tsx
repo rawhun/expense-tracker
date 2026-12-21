@@ -19,10 +19,10 @@ const samples: Record<Currency, string> = {
 }
 
 function Destination() {
-  const { mode, busy, email, switchMode, refresh } = useLedger()
+  const { mode, busy, email, switchMode, refresh, syncIssue } = useLedger()
   const [waiting, setWaiting] = useState(false)
   const [checking, setChecking] = useState(false)
-  if (mode === "account") return <p className="small">Saving to your account · {email}</p>
+  if (mode === "account") return <p className="small">{syncIssue ? "Account sync needs attention before saving" : "Saving to your account · " + email}</p>
   return <div className="payment-destination">
     <p>{mode === "demo" ? "Demo only. Switch to your own ledger to keep this payment." : "Saving on this device only."}</p>
     <div className="actions">
@@ -41,7 +41,7 @@ function Destination() {
 }
 
 function Draft({ payment, finish }: { payment: Payment; finish: (note?: string) => void }) {
-  const { data, today, change, mode, busy, open } = useLedger()
+  const { data, today, change, mode, busy, open, syncIssue } = useLedger()
   const { currency } = data.settings
   const { run, error } = useSubmit()
   const [label, setLabel] = useState(payment.merchant)
@@ -58,7 +58,7 @@ function Draft({ payment, finish }: { payment: Payment; finish: (note?: string) 
   const alreadySaved = data.expenses.some(e => e.id === payment.id)
   const duplicate = data.expenses.find(e => e.amount === amount && dayKey(new Date(e.date)) === date &&
     e.label.trim().toLowerCase() === clean.toLowerCase())
-  const valid = !alreadySaved && !sensitive && clean && amount && date && date <= dayKey(today)
+  const valid = !syncIssue && !alreadySaved && !sensitive && clean && amount && date && date <= dayKey(today)
     && currency === payment.currency && (!duplicate || confirmed)
   async function submit() {
     if (!valid || !amount || busy) return

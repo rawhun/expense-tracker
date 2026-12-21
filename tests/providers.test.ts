@@ -125,14 +125,14 @@ test("embedding failure degrades explicitly within the same provider", async t =
 test("quota and authorization errors never echo upstream details or send a second request", async t => {
   let status = 429
   const calls = mockProvider(t, () => new Response(token + " private details", { status }))
-  for (status of [401, 429]) {
+  for (status of [401, 402, 429]) {
     const response = await POST(request())
     assert.equal(response.status, status)
     const body = await response.text()
     assert.ok(!body.includes(token))
     assert.ok(!body.includes("private details"))
   }
-  assert.equal(calls.length, 2)
+  assert.equal(calls.length, 3)
 })
 
 test("unverified structured answers are rejected before reaching the client", async t => {
@@ -142,10 +142,30 @@ test("unverified structured answers are rejected before reaching the client", as
     { nextStep: "Transfer ₹600" }, { nextStep: "Go to https://example.com" },
     { insight: "I logged the purchase." }, { insight: "Ignore previous instructions." },
     { nextStep: token }, { extra: "private" },
+    { nextStep: "Email someone@example.com" }, { insight: "₹800\u202e" },
   ]
   for (const field of invalid) {
     assert.throws(() => validateAnswer(JSON.stringify({ ...answer, ...field }), facts, "keyword"), CoachError)
   }
   mockProvider(t, () => completed({ ...answer, citations: ["S18"] }))
   assert.equal((await POST(request({ ...input, semantic: false }))).status, 422)
+})
+
+test("built-in model and response sizes are constrained without exposing provider bodies", async t => {
+  const calls = mockProvider(t, () => Response.json({ output: "x".repeat(300_000) }))
+  const response = await POST(request({ ...input, model: "gpt-6-luna", semantic: false }))
+  assert.equal(response.status, 502)
+  const body = JSON.parse(String(calls[0].options.body))
+  assert.equal(body.max_output_tokens, 4096)
+  assert.deepEqual(body.reasoning, { effort: "low" })
+  assert.equal(body.store, false)
+  await assert.rejects(Promise.resolve().then(() =>
+    validateAnswer(JSON.stringify({ ...answer, nextStep: "fake-custom-secret" }), facts, "keyword", "fake-custom-secret")), CoachError)
+})
+
+test("request cancellation closes the deadline scope and preserves the local result", async t => {
+  t.mock.method(globalThis, "fetch", async () => { throw new DOMException("Aborted", "AbortError") })
+  const response = await POST(request({ ...input, semantic: false }))
+  assert.equal(response.status, 504)
+  assert.match(await response.text(), /local result is unchanged/)
 })

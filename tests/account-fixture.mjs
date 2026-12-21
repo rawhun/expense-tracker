@@ -1,10 +1,13 @@
 // Loopback-only Supabase contract fixture. The app still uses the real SSR client.
 // No production credentials, project URLs or network accounts are needed.
 import { createServer } from "node:http"
-import { randomUUID } from "node:crypto"
+import { randomUUID, createHash } from "node:crypto"
 
 const user = { id: randomUUID(), email: "tester@example.test", user_metadata: {}, app_metadata: {}, aud: "authenticated" }
 const db = { users: [], expenses: [], goals: [] }
+let password = "fixture-only"
+let recoveryChallenge = ""
+let unavailable = false
 const server = createServer(async (request, response) => {
   const { pathname, searchParams } = new URL(request.url, "http://127.0.0.1:3898")
   function reply(status, data) {
@@ -14,21 +17,44 @@ const server = createServer(async (request, response) => {
   let input = ""
   for await (const chunk of request) input += chunk
   const body = input ? JSON.parse(input) : {}
-  if (pathname === "/auth/v1/token" && body.email === user.email) {
+  if (pathname === "/fixture/unavailable" && request.method === "POST") {
+    unavailable = Boolean(body.enabled)
+    return reply(200, { ok: true })
+  }
+  if (pathname === "/auth/v1/recover") {
+    recoveryChallenge = body.code_challenge
+    return reply(200, {})
+  }
+  if (pathname === "/auth/v1/token" && searchParams.get("grant_type") === "pkce") {
+    const challenge = createHash("sha256").update(body.code_verifier || "").digest("base64url")
+    if (!recoveryChallenge || challenge !== recoveryChallenge || body.auth_code !== "synthetic-recovery-code") {
+      return reply(400, { message: "Invalid recovery code" })
+    }
+    recoveryChallenge = ""
+    return reply(200, { access_token: "fixture-recovery-token", refresh_token: "fixture-refresh", expires_in: 3600, token_type: "bearer", user })
+  }
+  if (pathname === "/auth/v1/token" && body.email === user.email && body.password === password) {
     return reply(200, { access_token: "fixture-token", refresh_token: "fixture-refresh", expires_in: 3600, token_type: "bearer", user })
   }
-  if (request.headers.authorization !== "Bearer fixture-token") return reply(401, { message: "Fixture requires login" })
+  if (pathname === "/auth/v1/token") return reply(400, { code: "invalid_credentials", msg: "Invalid credentials" })
+  if (!["Bearer fixture-token", "Bearer fixture-recovery-token"].includes(request.headers.authorization)) return reply(401, { message: "Fixture requires login" })
   if (pathname === "/auth/v1/logout") return reply(204, null)
   if (pathname === "/auth/v1/user") {
-    if (request.method === "PUT") Object.assign(user.user_metadata, body.data)
+    if (unavailable) return reply(503, { message: "Fixture service unavailable" })
+    if (request.method === "PUT") {
+      Object.assign(user.user_metadata, body.data)
+      if (typeof body.password === "string") password = body.password
+    }
     return reply(200, user)
   }
   const table = pathname.replace("/rest/v1/", "")
   if (!Object.hasOwn(db, table)) return reply(404, { message: "Unknown table" })
   const key = table === "users" ? "id" : "user_id"
   const rows = db[table]
-  const filter = row => [...searchParams].every(([field, expression]) =>
-    !expression.startsWith("eq.") || String(row[field]) === expression.slice(3))
+  const filter = row => [...searchParams].every(([field, expression]) => {
+    if (expression === "is.null") return row[field] == null
+    return !expression.startsWith("eq.") || String(row[field]) === expression.slice(3)
+  })
   const single = request.headers.accept?.includes("vnd.pgrst.object")
   const result = data => reply(200, single ? data[0] : data)
   if (request.method === "POST") {

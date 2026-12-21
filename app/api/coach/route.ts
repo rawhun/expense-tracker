@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { coachRequest, validKey } from "@/lib/coach/contract"
 import { generate, CoachError } from "@/lib/coach/generate"
 import { redact } from "@/lib/coach/evidence"
+import { requestScope } from "@/lib/coach/network"
 
 export const runtime = "nodejs"
 export const maxDuration = 30
@@ -15,7 +16,7 @@ function failure(error: string, status: number) {
 async function readJSON(request: Request) {
   const reader = request.body?.getReader()
   if (!reader) return null
-  const decoder = new TextDecoder()
+  const decoder = new TextDecoder("utf-8", { fatal: true })
   let size = 0, body = ""
   try {
     for (;;) {
@@ -23,13 +24,16 @@ async function readJSON(request: Request) {
       if (done) break
       size += value.byteLength
       if (size > maxBytes) {
-        await reader.cancel()
+        void reader.cancel().catch(() => {})
         return null
       }
       body += decoder.decode(value, { stream: true })
     }
     return JSON.parse(body + decoder.decode())
-  } catch { return null } finally { reader.releaseLock() }
+  } catch {
+    void reader.cancel().catch(() => {})
+    return null
+  } finally { reader.releaseLock() }
 }
 
 export async function POST(request: Request) {
@@ -47,7 +51,7 @@ export async function POST(request: Request) {
   if (protocol !== "https:" && !/^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/.test(host)) {
     return failure("Use a secure connection.", 403)
   }
-  if (request.headers.get("content-type")?.split(";")[0] !== "application/json") {
+  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
     return failure("Expected JSON.", 415)
   }
   if (Number(request.headers.get("content-length")) > maxBytes) return failure("Request too large.", 413)
@@ -60,11 +64,18 @@ export async function POST(request: Request) {
   const question = redact(parsed.data.question)
   if (question !== parsed.data.question) return failure("Remove account details or credentials from the question.", 400)
   const facts = parsed.data.facts.map(f => ({ ...f, text: redact(f.text) }))
+  if (parsed.data.model?.includes(key) || [question, ...facts.map(f => f.text)].some(v => v.includes(key))) {
+    return failure("Remove credentials from the model name, question or selected sources.", 400)
+  }
+  const scope = requestScope([request.signal], 24_000)
   try {
-    const result = await generate({ ...parsed.data, question, facts }, key, request.signal)
+    const result = await generate({ ...parsed.data, question, facts }, key, scope.signal)
     return NextResponse.json(result, { headers })
   } catch (error) {
     if (error instanceof CoachError) return failure(error.message, error.status)
+    if (scope.signal.aborted || (error instanceof DOMException && /AbortError|TimeoutError/.test(error.name))) {
+      return failure("The provider request was cancelled or timed out. Your local result is unchanged.", 504)
+    }
     return failure("Could not reach the selected provider. Try again or use the local result.", 502)
-  }
+  } finally { scope.close() }
 }

@@ -27,7 +27,7 @@ function GoalDialog({ action, close, celebrate }: { action: Action; close: () =>
   if (action.type === "delete") return <Confirm title="Delete goal?" description={
     action.goal.title + " and the progress recorded for it will be removed."}
     busy={busy} close={close} confirm={async () => {
-      await change({ type: "deleteGoal", id })
+      await change({ type: "deleteGoal", id }, action.goal)
       close()
       toast.success("Goal deleted")
     }}/>
@@ -39,7 +39,7 @@ function GoalDialog({ action, close, celebrate }: { action: Action; close: () =>
   async function submit() {
     if (!valid || !newTarget || newSaved === null || busy) return
     const updated = { id, title: title.trim(), target: newTarget, saved: newSaved, deadline: deadline || null }
-    await change(goal ? { type: "editGoal", goal: updated, previous: goal.saved } : { type: "addGoal", goal: updated })
+    await change(goal ? { type: "editGoal", goal: updated, previous: goal.saved } : { type: "addGoal", goal: updated }, goal ?? undefined)
     close()
     if (updated.saved >= updated.target && (!goal || goal.saved < goal.target)) celebrate(updated)
     else toast.success(funding ? "Savings recorded" : goal ? "Goal updated" : "Goal created")

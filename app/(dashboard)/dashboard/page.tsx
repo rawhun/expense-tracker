@@ -2,14 +2,14 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { ArrowDownRight, ArrowRight, ArrowUpRight, MessageCircle, Plus, ReceiptText } from "lucide-react"
+import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarDays, Gauge, MessageCircle, Plus, ReceiptText } from "lucide-react"
 import { useLedger } from "@/components/Workspace"
 import { BudgetSummary, CategorySummary, GoalRings, MonthPicker, expenseHref } from "@/components/Summary"
 import { ExpenseList } from "@/components/ExpenseList"
 import { SpendingChart } from "@/components/SpendingChart"
 import { dayKey, displayDate, shiftDay, shiftMonth } from "@/lib/calendar"
 import { money } from "@/lib/ledger"
-import { report } from "@/lib/reports"
+import { budgetProgress, goalProgress, report } from "@/lib/reports"
 import { looksLikeAlert } from "@/lib/payments"
 
 export default function Dashboard() {
@@ -20,6 +20,11 @@ export default function Dashboard() {
   const { currency } = data.settings
   const month = report(data.expenses, "month", anchor, today)
   const currentDay = report(month.rows, "day", today, today)
+  const budget = data.budget && budgetProgress(data.budget, data.expenses, anchor, today)
+  const nextGoal = data.goals.filter(goal => goal.saved < goal.target && goal.deadline)
+    .map(goal => ({ goal, progress: goalProgress(goal, today) }))
+    .filter(item => item.progress.days !== null && item.progress.days >= 0)
+    .sort((a, b) => a.progress.days! - b.progress.days!)[0]
   const difference = month.total - month.prior
   const prevDate = shiftDay(month.previousEnd, -1)
   const comparison = month.current ? (prevDate.getDate() > 1 ? "1–" : "") + displayDate(prevDate) : displayDate(prevDate, { month: "long" })
@@ -33,7 +38,11 @@ export default function Dashboard() {
   return (
     <>
       <header className="page-heading">
-        <h1>Overview</h1>
+        <div className="overview-heading">
+          <p className="eyebrow"><CalendarDays size={14}/>{displayDate(today, { weekday: "long", day: "numeric", month: "short" })}</p>
+          <h1>Overview</h1>
+          {data.settings.name && <p className="subtle">Good to see you, {data.settings.name.split(/\s+/)[0]}.</p>}
+        </div>
         <div className="actions">
           <MonthPicker month={anchor} onChange={date => setPastMonth(dayKey(shiftMonth(today, 0)) === dayKey(date) ? null : date)}/>
           <button className="btn" onClick={() => add()}><Plus size={18}/> Add expense</button>
@@ -65,6 +74,30 @@ export default function Dashboard() {
           </div>
         </section>
         <GoalRings/>
+        <section className="panel focus-panel" aria-label="Next steps">
+          <div className="focus-lead">
+            <span className="focus-icon"><Gauge size={21} aria-hidden="true"/></span>
+            <div><h2>{month.current ? "Stay on track" : "Month in review"}</h2>
+              <p className="small">{budget ? budget.balance < 0
+                ? money(-budget.balance, currency) + " over your " + (data.budget?.category || "monthly") + " limit."
+                : budget.perDay !== null ? money(budget.perDay, currency) + " per day remaining in your budget."
+                  : money(budget.balance, currency) + " below the current budget."
+                : "Set a monthly limit to track how much you can spend."}</p>
+            </div>
+          </div>
+          <div className="focus-next">
+            {nextGoal ? <><span className="small">Closest target date · {nextGoal.goal.title}</span>
+              <strong>{money(nextGoal.progress.perWeek ?? 0, currency)} <span className="small">per week</span></strong>
+              <Link href="/goals" className="text-link">Review savings <ArrowRight size={15}/></Link></> :
+              <><span className="small">Plan your next milestone</span>
+                <strong>{data.goals.length ? "Keep saving" : "Start a savings goal"}</strong>
+                <Link href="/goals" className="text-link">View goals <ArrowRight size={15}/></Link></>}
+          </div>
+          <div className="focus-actions">
+            <Link href="/payments" className="btn secondary"><ReceiptText size={16}/>Review payment</Link>
+            <Link href="/review" className="text-link">Review spending <ArrowRight size={15}/></Link>
+          </div>
+        </section>
         <section className="panel chart-panel">
           <div className="section-head">
             <h2>Spending trend</h2>

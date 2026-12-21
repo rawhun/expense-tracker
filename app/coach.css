@@ -19,7 +19,7 @@
   .prompt-row svg { color: var(--soft); }
   .prompt-row:hover, .prompt-row:hover svg { color: var(--primary); }
   .coach-info { overflow: hidden; }
-  .coach-art { aspect-ratio: 2.1; background: #971010 url(/night-owl.webp) 85% 16% / 140% auto no-repeat; }
+  .coach-art { aspect-ratio: 2.1; background: url(/wallet.webp) center / auto 92% no-repeat, linear-gradient(115deg, #891013, #b9231c); }
   .coach-info-copy { padding: 23px; }
   .coach-info-copy > * + * { margin-top: 16px; }
   .coach-info-copy > h2 + p { margin-top: 5px; }
@@ -56,12 +56,12 @@
 @media (max-width: 850px) {
   .coach-grid { grid-template-columns: minmax(0, 1fr); }
   .coach-info { display: grid; grid-template-columns: minmax(0, 1fr) 1.4fr; padding: 0; }
-  .coach-art { aspect-ratio: auto; background-size: cover; background-position: 87% 50%; }
+  .coach-art { aspect-ratio: auto; background-size: contain, cover; }
   .coach-info-copy { padding: 18px; }
 }
 @media (max-width: 580px) {
   .coach-info { grid-template-columns: minmax(0, 1fr); }
-  .coach-art { aspect-ratio: 2.7; background-size: cover; background-position: center 16%; }
+  .coach-art { aspect-ratio: 2.7; background-size: auto 92%, cover; }
   .coach-main, .coach-grid { gap: 16px; }
   .question { gap: 3px; padding: 6px 6px 6px 11px; }
   .question label { gap: 6px; }
@@ -78,3 +78,4 @@
 .target-review strong, .connection-state div, .consent, .explanation { min-width: 0; overflow-wrap: anywhere; }
 .target-review strong { display: block; color: var(--ink); }
 .coach-result .consent { grid-template-columns: minmax(0,1fr); }
+.explanation .model-note { border-top: 1px solid var(--border); padding-top: 10px; }

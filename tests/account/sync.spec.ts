@@ -17,7 +17,8 @@ test("local Supabase fixture covers session ownership, retries, goals and sign-o
   await expect(page.getByText("Record your first purchase")).toBeVisible()
   const { userId } = await account()
   const change = { type: "budget", budget: { category: null, limit: 100000 } }
-  const mismatch = await page.request.post("/api/ledger", { data: { userId: randomUUID(), change } })
+  const sameOrigin = { Origin: "http://127.0.0.1:3848" }
+  const mismatch = await page.request.post("/api/ledger", { headers: sameOrigin, data: { userId: randomUUID(), change } })
   expect(mismatch.status()).toBe(401)
   expect((await account()).ledger.budget).toBeNull()
 
@@ -40,7 +41,7 @@ test("local Supabase fixture covers session ownership, retries, goals and sign-o
   await expect(dialog.getByRole("alert")).toContainText("confirm")
   expect((await account()).ledger.expenses).toHaveLength(2)
   await save.click()
-  await expect(dialog.getByRole("alert")).toContainText("Reload")
+  await expect(dialog.getByRole("alert")).toContainText("Retry account sync")
   expect((await account()).ledger.expenses).toHaveLength(2)
   await page.reload()
   await expect(page.locator(".total-value")).toHaveText("₹80")
@@ -66,19 +67,20 @@ test("local Supabase fixture covers session ownership, retries, goals and sign-o
   await expect(page.getByText("30%", { exact: true })).toBeVisible()
   const { ledger } = await account()
   expect(ledger.goals[0].saved).toBe(30000)
-  const stale = await page.request.post("/api/ledger", { data: {
-    userId, change: { type: "editGoal", goal: { ...ledger.goals[0], saved: 10000 }, previous: 0 },
+  const stale = await page.request.post("/api/ledger", { headers: sameOrigin, data: {
+    userId, expected: { ...ledger.goals[0], saved: 0 },
+    change: { type: "editGoal", goal: { ...ledger.goals[0], saved: 10000 }, previous: 0 },
   } })
   expect(stale.status()).toBe(409)
   expect((await account()).ledger.goals[0].saved).toBe(30000)
 
   await page.goto("/settings")
   await page.getByLabel("Name", { exact: true }).fill("Example")
-  await page.getByLabel("Display currency").selectOption("USD")
+  await expect(page.getByLabel("Display currency")).toBeDisabled()
   await page.getByRole("button", { name: "Save preferences" }).click()
   await expect(page.getByText("Preferences saved")).toBeVisible()
   await page.goto("/")
-  await expect(page.locator(".total-value")).toHaveText("$25.50")
+  await expect(page.locator(".total-value")).toHaveText("₹25.50")
   await page.goto("/settings")
   await page.getByRole("button", { name: "Sign out" }).click()
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible()

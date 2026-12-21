@@ -13,7 +13,7 @@ export function validKey(value: string, provider: Provider) {
 
 export const modelName = z.string().trim().min(1).max(200)
   .regex(/^[\p{L}\p{N}_][\p{L}\p{N}_./@:+-]*$/u)
-  .refine(v => !v.includes("..") && !/^(sk-|gsk_)/i.test(v))
+  .refine(v => !v.includes("..") && !v.includes("://") && !/(?:sk-|gsk_|AIza|xai-|gh[pousr]_)[A-Za-z0-9_-]{8,}/i.test(v))
 
 const id = z.string().regex(/^S([1-9]|1\d|20)$/)
 export const coachRequest = z.object({

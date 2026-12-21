@@ -3,6 +3,7 @@
   .frame, .page { padding-inline: 24px; }
   .overview, .review-grid { grid-template-columns: minmax(0, 1.42fr) minmax(324px, 1fr); gap: 16px; }
   .panel, .overview .total-panel, .budget-panel { padding: 21px; }
+  .overview .total-panel::before { bottom: 14%; width: 40%; }
   .expense-row { gap: 10px; }
   .nav-frame { gap: 13px; }
   .main-nav { gap: 20px; }
@@ -22,7 +23,8 @@
   .identity .account { width: 32px; height: 32px; margin-left: 0; }
   .page { padding-top: 28px; padding-bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
   .page-heading { margin-bottom: 20px; }
-  .overview .total-panel { min-height: 222px; background-size: auto, auto 120%; }
+  .overview .total-panel { min-height: 222px; }
+  .overview .total-panel::before { bottom: 26%; right: 3%; width: 40%; }
   .overview .total-head .total-value { font-size: 36px; }
   .today-total strong { font-size: 17px; }
   .comparison { font-size: 12px; }
@@ -37,6 +39,9 @@
 }
 
 @media (max-width: 745px) {
+  .overview .focus-panel { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .focus-next { border-left: 0; border-top: 1px solid var(--border); padding: 14px 0 0; }
+  .focus-actions { display: flex; flex-wrap: wrap; gap: 14px; }
   .overview, .review-grid, .settings-grid, .goal-grid { grid-template-columns: minmax(0, 1fr); }
   .page-heading { flex-wrap: wrap; }
   .page-heading .actions { gap: 9px; }
@@ -71,7 +76,8 @@
   .graph-tooltip span { gap: 5px; }
   .axis-y, .axis-x { font-size: 11px; }
   .chart-legend { margin-top: 39px; }
-  .overview .total-panel { min-height: 204px; gap: 24px; padding: 21px; background-size: auto, auto 118%, auto; background-position: center, right 34%, center; }
+  .overview .total-panel { min-height: 204px; gap: 24px; padding: 21px; }
+  .overview .total-panel::before { inset: 4% 3% 30% auto; width: 40%; }
   .overview .goal-link { gap: 19px; }
   .overview .goal-link .rings { width: 44%; }
   .overview .goal-link ul { gap: 10px; }
@@ -131,7 +137,7 @@
   .frame, .page { padding-inline: 12px; }
   .identity .start-local::after { content: "Start"; }
   .overview .total-head .total-value { font-size: 28px; }
-  .overview .total-panel { min-height: 186px; background-size: auto, auto 106%, auto; padding: 16px; }
+  .overview .total-panel { min-height: 186px; padding: 16px; }
   .overview .ring-figures { gap: 3px; }
   .overview .goal-link { gap: 11px; }
   .overview .overview-today { gap: 10px; }

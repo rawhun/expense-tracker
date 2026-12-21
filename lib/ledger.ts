@@ -74,6 +74,10 @@ export type Budget = z.infer<typeof budgetSchema>
 export type Ledger = z.infer<typeof ledgerSchema>
 export type Mode = "demo" | "local" | "account"
 
+export function hasFinancialRecords(data: Pick<Ledger, "expenses" | "goals" | "budget">) {
+  return data.expenses.length > 0 || data.goals.length > 0 || data.budget !== null
+}
+
 export const changeSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("addExpenses"),
@@ -135,6 +139,9 @@ export function applyChange(data: Ledger, change: Change): Ledger {
     case "budget":
       return { ...data, budget: change.budget }
     case "settings":
+      if (data.settings.currency !== change.settings.currency && hasFinancialRecords(data)) {
+        throw new Error("Currency is locked while your ledger contains expenses, goals or a budget.")
+      }
       return { ...data, settings: change.settings }
   }
 }

@@ -54,8 +54,16 @@ test("skips secrets, failures, incoming amounts, unsupported and ambiguous messa
     "Your bank has not yet been debited INR 20",
     "Paid ₹500 to Cafe\u202e",
     "Paid ₹500 to Alice via UPI; balance INR 10; another ₹30",
+    "Paid CAD $500 to Cafe", "Paid ₹500 CR to Cafe", "Paid ¥100 plus ₹20 at Cafe",
+    "Paid INR 50e+3 at Cafe", "Paid ₹5 AUD 20 to Cafe",
     "Spent ₹200. CashBack ₹20", "Paid ₹100" + " ".repeat(2000),
   ]) assert.ok(parsePayment(sample).error, sample)
+})
+
+test("conflicting dates never choose one arbitrarily", () => {
+  const { payment } = parsePayment("Paid INR 20 at Cafe on 01/12/2026. Date 2026-12-02")
+  assert.equal(payment?.date, undefined)
+  assert.equal(payment?.amount, 2000)
 })
 
 test("untrusted native handoffs reject repeated, unknown, unsafe or malformed values", () => {

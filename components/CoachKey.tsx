@@ -5,6 +5,7 @@ import { KeyRound, ShieldCheck, X } from "lucide-react"
 import { coachResponse, modelName, models, providerNames, validKey, type CoachResponse } from "@/lib/coach/contract"
 import { authModes, checkKey, customExplanation, examples, formats, resolveEndpoint, type Selection, type Destination, type Format, type Auth } from "@/lib/coach/custom"
 import { providerPassages, redact, type Evidence } from "@/lib/coach/evidence"
+import { boundedJSON, requestScope } from "@/lib/coach/network"
 
 
 type KeyContext = {
@@ -48,6 +49,7 @@ export function CoachKeyProvider({ children }: { children: React.ReactNode }) {
       resolveEndpoint(selection.target)
       checkKey(selection.target, key)
     } else if (!validKey(key, selection.provider)) throw new Error("Check the key format for " + providerNames[selection.provider] + ".")
+    else if (selection.model.includes(key)) throw new Error("Keep your key out of the model name.")
     request.current?.abort()
     secret.current = key
     setActive(selection)
@@ -60,25 +62,32 @@ export function CoachKeyProvider({ children }: { children: React.ReactNode }) {
     const controller = new AbortController()
     request.current = controller
     const facts = providerPassages(evidence)
+    const scope = requestScope([signal, controller.signal], 27_000)
+    const key = secret.current
     try {
-      const deadline = AbortSignal.any([signal, controller.signal, AbortSignal.timeout(27_000)])
-      if (active.provider === "custom") return await customExplanation(active.target, secret.current, question, facts, deadline)
-      if (JSON.stringify([question, facts]).includes(secret.current)) throw new Error("Remove the key from the question or sources.")
+      const deadline = scope.signal
+      if (active.provider === "custom") return await customExplanation(active.target, key, question, facts, deadline)
+      if (JSON.stringify([question, facts]).includes(key)) throw new Error("Remove the key from the question or sources.")
       const response = await fetch("/api/coach", {
         method: "POST", cache: "no-store", mode: "same-origin", credentials: "omit", redirect: "error",
         referrerPolicy: "origin",
         signal: deadline,
-        headers: { Authorization: "Bearer " + secret.current, "Content-Type": "application/json" },
+        headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
         body: JSON.stringify({ ...active, question, facts }),
       })
-      const result = await response.json().catch(() => null)
-      if (!response.ok) throw new Error(typeof result?.error === "string" ? result.error : "Explanation unavailable. Your local result is below.")
+      const result = await boundedJSON(response, 16 * 1024).catch(() => null)
+      if (!response.ok) {
+        const issue = result && typeof result === "object" && "error" in result && typeof result.error === "string" ? result.error : ""
+        throw new Error(issue && issue.length <= 240 && !issue.includes(key) && issue === redact(issue)
+          ? issue : "Explanation unavailable. Your local result is below.")
+      }
       const answer = coachResponse.safeParse(result)
-      if (!answer.success || !answer.data.citations.every(id => facts.some(p => p.id === id))) {
+      if (!answer.success || JSON.stringify(answer.data).includes(key) || !answer.data.citations.every(id => facts.some(p => p.id === id))) {
         throw new Error("The response was missing valid sources.")
       }
       return answer.data
     } finally {
+      scope.close()
       if (request.current === controller) request.current = null
     }
   }
@@ -90,10 +99,10 @@ export function CoachKeySettings() {
   const [provider, setProvider] = useState<Selection["provider"]>(active?.provider ?? "openai")
   const [semantic, setSemantic] = useState(active?.semantic ?? true)
   const [model, setModel] = useState(active?.model ?? models.openai)
-  const [format, setFormat] = useState<Format>("chat")
-  const [url, setUrl] = useState("")
-  const [exact, setExact] = useState(false)
-  const [auth, setAuth] = useState<Auth>("bearer")
+  const [format, setFormat] = useState<Format>(active?.provider === "custom" ? active.target.format : "chat")
+  const [url, setUrl] = useState(active?.provider === "custom" ? active.target.url : "")
+  const [exact, setExact] = useState(active?.provider === "custom" ? active.target.exact : false)
+  const [auth, setAuth] = useState<Auth>(active?.provider === "custom" ? active.target.auth : "bearer")
   const [error, setError] = useState("")
   const [checking, setChecking] = useState(false)
   const [checked, setChecked] = useState(false)
@@ -119,16 +128,20 @@ export function CoachKeySettings() {
   }
   async function testEndpoint() {
     if (checking) return
+    if (!window.isSecureContext) { setError("A secure connection is required."); return }
     reset()
     const controller = new AbortController()
     check.current = controller
     setChecking(true)
     try {
       const key = field.current?.value.trim() ?? ""
-      await customExplanation(target, key, "What did I spend?", [
-        { id: "S1", kind: "period", text: "Fictional example: ₹100 spent on groceries." },
-      ], AbortSignal.any([controller.signal, AbortSignal.timeout(25_000)]))
-      if (!controller.signal.aborted) setChecked(true)
+      const scope = requestScope([controller.signal], 25_000)
+      try {
+        await customExplanation(target, key, "What did I spend?", [
+          { id: "S1", kind: "period", text: "Fictional example: ₹100 spent on groceries." },
+        ], scope.signal)
+        if (!controller.signal.aborted) setChecked(true)
+      } finally { scope.close() }
     } catch (e) {
       if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Connection test failed.")
     } finally {
@@ -231,7 +244,7 @@ export function CoachKeySettings() {
           <p className="small">Only use a server you trust. It must allow browser requests (CORS). Testing sends one fictional ₹100 question, with no entries from your ledger. It may be billed.</p>
           <button type="button" className="btn secondary" onClick={testEndpoint} disabled={!endpoint}>{checking ? "Testing…" : "Test connection"}</button>
         </div>}
-        {checked && <p className="small" role="status">Connected. The model returned a verified citation.</p>}
+        {checked && <p className="small" role="status">Connected. The model returned a valid source reference.</p>}
         {error && <p className="error-copy" role="alert">{error}</p>}
         <button type="submit" className="btn">Use for this tab</button>
       </fieldset>

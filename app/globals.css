@@ -136,6 +136,19 @@
   .status-page { min-height: 80svh; padding-inline: 20px; }
   .demo-foot { color: var(--soft); font-size: 13px; text-align: center; margin-top: 24px; }
   .demo-foot a { color: var(--primary); font-weight: 600; }
+  .sync-pill { display: inline-flex; gap: 6px; align-items: center; color: var(--soft); font-size: 12px; white-space: nowrap; }
+  .sync-pill svg { color: var(--primary); }
+  .sync-banner { display: flex; align-items: center; gap: 12px; border: 1px solid var(--edge); background: var(--card); color: var(--ink); border-radius: 12px; padding: 13px 16px; margin-bottom: 22px; font-size: 13px; flex-wrap: wrap; }
+  .sync-banner > svg { color: var(--primary); }
+  .sync-banner p { flex: 1; min-width: 180px; }
+  .sync-banner button { min-height: 34px; }
+  .privacy-page { max-width: 780px; margin: 0 auto; padding: max(28px, env(safe-area-inset-top)) 22px 50px; display: grid; gap: 23px; justify-items: start; }
+  .privacy-page header { display: grid; gap: 10px; }
+  .privacy-page header > svg { color: var(--primary); }
+  .privacy-body { display: grid; gap: 24px; }
+  .privacy-body section { display: grid; gap: 8px; }
+  .privacy-body p { color: var(--soft); font-size: 15px; }
+  .masthead { padding-top: env(safe-area-inset-top, 0px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

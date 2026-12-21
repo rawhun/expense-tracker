@@ -2,6 +2,7 @@ import { z } from "zod"
 import { type Provider, modelName, type CoachResponse } from "./contract"
 import { CoachError, instructions, jsonInstructions, validateAnswer } from "./generate"
 import { rerank, type Passage } from "./rank"
+import { boundedJSON, discardBody } from "./network"
 
 export const formats = {
   chat: "OpenAI-compatible chat", responses: "OpenAI Responses",
@@ -38,6 +39,7 @@ export function resolveEndpoint(input: Destination): string {
     throw new Error("Use HTTPS. HTTP is allowed only for a model on this device.")
   }
   if (target.username || target.password || !/^https?:\/\/[^/]+/i.test(url) ||
+    target.searchParams.getAll("api-version").length > 1 ||
     [...target.searchParams].some(([k, v]) => k !== "api-version" || !/^[a-z0-9.-]{1,48}$/i.test(v))) {
     throw new Error("Remove credentials and query parameters. Only api-version is supported.")
   }
@@ -65,25 +67,39 @@ export function checkKey(target: Destination, key: string) {
     throw new Error("Enter a valid API key without spaces.")
   }
   if (target.auth === "none" && key) throw new Error("Remove the key to use a provider without authentication.")
-  if (key && (target.url.includes(key) || target.model.includes(key))) throw new Error("Keep your key out of the URL and model name.")
+  // Also reject a pasted URL containing its encoded key.
+  let url = target.url
+  for (let n = 0; n < 2; n++) {
+    try { url = decodeURIComponent(url) } catch { break }
+  }
+  if (key && [target.url, url, target.model].some(value => value.includes(key))) {
+    throw new Error("Keep your key out of the URL and model name.")
+  }
 }
 
 const resultShapes = {
-  chat: z.object({ choices: z.array(z.object({ message: z.object({ content: z.string() }) })).min(1) }),
-  responses: z.object({ output: z.array(z.object({
+  chat: z.object({ choices: z.array(z.object({
+    finish_reason: z.literal("stop").optional(),
+    message: z.object({ content: z.string(), refusal: z.null().optional(), tool_calls: z.array(z.unknown()).max(0).optional() }),
+  })).min(1).max(1) }),
+  responses: z.object({ status: z.literal("completed").optional(), output: z.array(z.object({
     type: z.string(), content: z.array(z.object({ type: z.string(), text: z.string().optional() })).optional(),
   })) }),
-  messages: z.object({ content: z.array(z.object({ type: z.string(), text: z.string().optional() })) }),
-  gemini: z.object({ candidates: z.array(z.object({ content: z.object({
+  messages: z.object({ stop_reason: z.literal("end_turn").optional(), content: z.array(z.object({ type: z.string(), text: z.string().optional() })) }),
+  gemini: z.object({ candidates: z.array(z.object({ finishReason: z.literal("STOP").optional(), content: z.object({
     parts: z.array(z.object({ text: z.string().optional(), thought: z.boolean().optional() })),
   }) })).min(1) }),
-  ollama: z.object({ message: z.object({ content: z.string() }) }),
+  ollama: z.object({ done: z.literal(true).optional(), done_reason: z.literal("stop").optional(), message: z.object({ content: z.string() }) }),
 }
 function extract(format: Format, raw: unknown) {
   switch (format) {
     case "chat": return resultShapes.chat.parse(raw).choices[0].message.content
-    case "responses": return resultShapes.responses.parse(raw).output.find(m => m.type === "message")?.content?.find(c => c.type === "output_text")?.text
-    case "messages": return resultShapes.messages.parse(raw).content.find(c => c.type === "text")?.text
+    case "responses": {
+      const output = resultShapes.responses.parse(raw).output.flatMap(m => m.type === "message" ? m.content ?? [] : [])
+      if (output.some(c => c.type === "refusal")) return undefined
+      return output.filter(c => c.type === "output_text").map(c => c.text).join("")
+    }
+    case "messages": return resultShapes.messages.parse(raw).content.filter(c => c.type === "text").map(c => c.text).join("")
     case "gemini": return resultShapes.gemini.parse(raw).candidates[0].content.parts.filter(x => !x.thought).map(x => x.text).join("")
     case "ollama": return resultShapes.ollama.parse(raw).message.content
   }
@@ -101,30 +117,13 @@ function payload({ format, model }: Destination, input: string) {
       generationConfig: { responseMimeType: "application/json", maxOutputTokens: 1600 },
     }
     case "ollama": return { model, messages, stream: false, format: "json", options: { num_predict: 1200 } }
-    case "chat": return { model, messages, stream: false }
-  }
-}
-
-// Only called by the browser. A user-supplied host is never requested by our
-// server. CORS, redirects, credentials and referrers stay under browser control.
-async function limitedJSON(response: Response) {
-  const reader = response.body?.getReader()
-  if (!reader) throw new Error("Missing response")
-  let length = 0, value = ""
-  const decoder = new TextDecoder()
-  try {
-    for (;;) {
-      const { value: bytes, done } = await reader.read()
-      if (done) break
-      length += bytes.byteLength
-      if (length > 256 * 1024) {
-        await reader.cancel()
-        throw new Error("Response too large")
-      }
-      value += decoder.decode(bytes, { stream: true })
+    case "chat": {
+      // Many compatible gateways still use max_tokens. Modern reasoning
+      // OpenAI model IDs use the completion-token parameter instead.
+      const modern = /^(?:o[134](?:-|$)|gpt-[56](?:-|\.|$))/.test(model)
+      return { model, messages, stream: false, ...(modern ? { max_completion_tokens: 4096 } : { max_tokens: 1600 }) }
     }
-    return JSON.parse(value + decoder.decode()) as unknown
-  } finally { reader.releaseLock() }
+  }
 }
 
 export async function customExplanation(
@@ -134,7 +133,7 @@ export async function customExplanation(
   checkKey(target, key)
   const ranked = rerank(question, facts)
   const prompt = JSON.stringify({ question, evidence: ranked })
-  if (key && prompt.includes(key)) throw new Error("Remove the API key from the question or sources.")
+  if (key && [question, ...ranked.map(f => f.text)].some(value => value.includes(key))) throw new Error("Remove the API key from the question or sources.")
   const headers: Record<string, string> = { "Content-Type": "application/json" }
   if (target.auth === "bearer") headers.Authorization = "Bearer " + key
   else if (target.auth !== "none") headers[target.auth] = key
@@ -152,15 +151,18 @@ export async function customExplanation(
   } catch {
     throw new Error(signal.aborted ? "The request was cancelled or timed out." : unavailable)
   }
+  if (!response.ok) await discardBody(response)
   if ([401, 403].includes(response.status)) throw new Error("The endpoint declined this key. Check the key and authentication method.")
   if (response.status === 429) throw new Error("Usage limit reached. Check your provider’s quota.")
+  if (response.status === 402) throw new Error("The endpoint requires credits or a billing change.")
   if (!response.ok) throw new Error("Provider returned HTTP " + response.status + ". Check the API format, URL and model name.")
   try {
-    const text = extract(target.format, await limitedJSON(response))?.trim()
+    const text = extract(target.format, await boundedJSON(response))?.trim()
     if (!text || (key && text.includes(key))) throw new Error("Untrusted output")
     const clean = text.replace(/^\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}$/, "")
-    return validateAnswer(clean, ranked, "keyword")
+    return validateAnswer(clean, ranked, "keyword", key)
   } catch (err) {
+    if (signal.aborted) throw new Error("The request was cancelled or timed out.")
     if (err instanceof CoachError) throw err
     throw new Error("Unexpected response. Check the API format and choose a model that can return JSON with citations.")
   }

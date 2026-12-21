@@ -84,7 +84,7 @@ export function ExpenseEditor({ text = "", day, expense, close, onSaved }: Props
       recurring: draft.recurring, impulse: draft.impulse,
     }))
     await change(expense ? { type: "editExpense", expense: items[0] } :
-      { type: "addExpenses", expenses: items, total })
+      { type: "addExpenses", expenses: items, total }, expense)
     toast.success(expense ? "Expense updated" : money(subtotal, currency) + " recorded")
     onSaved?.()
     close()
@@ -94,7 +94,7 @@ export function ExpenseEditor({ text = "", day, expense, close, onSaved }: Props
     return <Confirm title="Delete expense?" busy={busy} close={() => setConfirmDelete(false)}
       description={expense.label + " · " + money(expense.amount, currency) + " will be removed from your totals."}
       confirm={async () => {
-        await change({ type: "deleteExpense", id: expense.id })
+        await change({ type: "deleteExpense", id: expense.id }, expense)
         toast.success("Expense deleted")
         close()
       }} />

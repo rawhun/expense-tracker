@@ -45,6 +45,11 @@ test("dates are local, periods compare elapsed days and invalid dates never wide
   for (const date of ["2026-02-31", "31 Feb", "tomorrow", "23 December 2026", "18/11/25", "next year", "2025"]) {
     assert.equal(ask("What did I spend on " + date).sources.length, 0)
   }
+  assert.deepEqual(bounds("between 2026-12-13 and 2026-12-15"), ["2026-12-13", "2026-12-16", "2026-12-10", "2026-12-13"])
+  assert.deepEqual(bounds("compare 2026-12-15 vs 2026-12-10"), ["2026-12-15", "2026-12-16", "2026-12-10", "2026-12-11"])
+  for (const input of ["today and yesterday", "this month and last week", "this month on 2026-12-12", "last 7 days and last week", "between 2026-12-15 and 2026-12-10"]) {
+    assert.ok(parseWindow(input, now, demo.expenses).issue, input)
+  }
 })
 
 test("sums include every matching row before the retrieval cutoff and maintain exact pennies", () => {
@@ -124,6 +129,9 @@ test("outbound evidence omits local record IDs, notes, profile and account-like 
   assert.match(payload, /email removed/)
   assert.equal(redact("sk-" + "x".repeat(24)), "[key removed]")
   assert.equal(ask("What did I spend today?", ledger(other)).sources.length, 0)
+  for (const secret of ["merchant@upi", "OTP: 349821", "A/c XX1234", "Ref 678901234567890123456", "AIza" + "a".repeat(25)]) {
+    assert.notEqual(redact(secret), secret)
+  }
 })
 
 test("weighted BM25, cosine and hybrid reranking keep the total and diversify matches", () => {
@@ -137,11 +145,21 @@ test("weighted BM25, cosine and hybrid reranking keep the total and diversify ma
   assert.equal(bm25("Coffee", docs)[0].id, "S2")
   assert.equal(cosine([1, 2], [-2, 1]), 0)
   assert.throws(() => cosine([0, 0], [1, 1]))
+  assert.equal(cosine([1e300, 0], [1e300, 0]), 1)
+  assert.throws(() => cosine([Infinity, 0], [1, 1]))
   assert.throws(() => cosine([1], [1, 2]))
   assert.throws(() => rerank("test", docs, [[1]]))
   const ranked = rerank("railway", docs, [[1, 0], [0, 1], [-1, 0], [0, 1], [1, 0]], 2)
   assert.deepEqual(ranked.map(d => d.id), ["S1", "S4"])
   assert.deepEqual(rerank("anything", []), [])
+})
+
+test("zero current-period spend still compares with recorded previous spend", () => {
+  const data = ledger(expense("Cafe", 12345, 1))
+  const result = ask("Compare today vs yesterday", data)
+  assert.match(result.summary, /₹0 across 0 purchases.*₹123\.45 less/)
+  assert.equal(result.sources[0].records.length, 0)
+  assert.equal(result.sources[1].records.length, 1)
 })
 
 test("scenarios use exact matching rows, round once, show the named goal gap and never modify it", () => {

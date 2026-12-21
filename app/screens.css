@@ -44,6 +44,8 @@
   .done { display: inline-flex; align-items: center; gap: 5px; color: var(--primary); font-weight: 660; }
   .settings-grid .panel { display: grid; gap: 18px; }
   .settings-grid .panel .btn { justify-self: start; }
+  .sync-setting { display: flex; align-items: center; gap: 8px; }
+  .sync-setting svg { color: var(--primary); }
   .settings-grid .form-stack { gap: 20px; }
   .settings-grid .form-stack .subtle { margin-top: -12px; font-size: 13px; }
   .review-grid { grid-template-columns: minmax(0, 1.6fr) minmax(310px, 1fr); }

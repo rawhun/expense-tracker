@@ -38,7 +38,7 @@ test("dashboard alert with missing merchant is reviewed locally, not saved or se
   await page.getByLabel("Where did you pay?").fill("merchant@upi")
   await expect(button(page, "Save expense")).toBeDisabled()
   await page.getByLabel("Where did you pay?").fill("Coffee shop")
-  await page.getByLabel("Category", { exact: true }).selectOption("Food & Drinks")
+  await page.getByRole("combobox", { name: "Category", exact: true }).selectOption("Food & Drinks")
   const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()
   expect(accessibility.violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([])
   await button(page, "Save expense").click()

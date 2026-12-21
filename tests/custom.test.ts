@@ -20,6 +20,9 @@ test("resolves base or full URLs without doubling paths or putting keys in URLs"
   assert.throws(() => at({ model: "../secret" }))
   assert.throws(() => checkKey(target, "bad\nkey"))
   assert.throws(() => checkKey({ ...target, auth: "none" }, token))
+  assert.throws(() => checkKey({ ...target, url: "https://gateway.example/" + encodeURIComponent("abc+123456789") }, "abc+123456789"))
+  assert.throws(() => at({ url: "https://api.example?api-version=2025-01-01&api-version=2026-01-01" }))
+  assert.throws(() => at({ model: "https://external.example/model" }))
   assert.equal(coachRequest.safeParse({ provider: "custom", semantic: false, target, question: "Tea?", facts }).success, false)
 })
 
@@ -54,6 +57,7 @@ for (const format of Object.keys(formats) as Format[]) test(format + " sends onl
   assert.ok(body.includes("S1"))
   assert.ok(!body.includes("S16"))
   if (format !== "gemini") assert.equal(JSON.parse(body).model, target.model)
+  if (format === "chat") assert.equal(JSON.parse(body).max_tokens, 1600)
 })
 
 test("provider text, hostile errors, invented figures, and uncited JSON fail closed", async t => {
@@ -66,4 +70,31 @@ test("provider text, hostile errors, invented figures, and uncited JSON fail clo
   }
   response = new Response(token, { status: 429 })
   await assert.rejects(customExplanation(target, token, "Tea?", facts, new AbortController().signal), /quota/)
+})
+
+test("truncated, blocked, refused, or unfinished generations are not accepted", async t => {
+  let response: Response
+  t.mock.method(globalThis, "fetch", async () => response)
+  const incomplete: [Format, unknown][] = [
+    ["chat", { choices: [{ finish_reason: "length", message: { content: reply } }] }],
+    ["chat", { choices: [{ finish_reason: "stop", message: { content: reply, refusal: "No" } }] }],
+    ["responses", { status: "incomplete", output: [{ type: "message", content: [{ type: "output_text", text: reply }] }] }],
+    ["messages", { stop_reason: "max_tokens", content: [{ type: "text", text: reply }] }],
+    ["gemini", { candidates: [{ finishReason: "SAFETY", content: { parts: [{ text: reply }] } }] }],
+    ["ollama", { done: false, message: { content: reply } }],
+  ]
+  for (const [format, raw] of incomplete) {
+    response = Response.json(raw)
+    await assert.rejects(customExplanation({ ...target, format }, token, "Tea?", facts, new AbortController().signal))
+  }
+})
+
+test("a provider cannot return a secret through JSON escapes or bypass the response bound", async t => {
+  let response: Response
+  t.mock.method(globalThis, "fetch", async () => response)
+  const key = "dummykeyXYZ"
+  response = Response.json({ choices: [{ message: { content: reply.replace("Tea cost ₹100.", "\\u0064ummykeyXYZ") } }] })
+  await assert.rejects(customExplanation(target, key, "Tea?", facts, new AbortController().signal), (err: Error) => !err.message.includes(key))
+  response = Response.json(formats.chat.raw, { headers: { "Content-Length": "999999" } })
+  await assert.rejects(customExplanation(target, key, "Tea?", facts, new AbortController().signal))
 })
